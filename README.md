@@ -36,6 +36,7 @@ Diseñado para Windows con Python (`PySide6`, `numpy`, `sounddevice`), **Clong**
 ```text
 Clong/
 ├── main.py                     # Punto de entrada de la aplicación de escritorio
+├── pyproject.toml              # Configuración de pytest (pythonpath y testpaths)
 ├── requirements.txt            # Dependencias de ejecución (PySide6, numpy, sounddevice)
 ├── requirements-dev.txt        # Dependencias de desarrollo (pytest, pyinstaller)
 ├── .gitignore
@@ -55,7 +56,7 @@ Clong/
 │   ├── storage/                # Persistencia local en JSON
 │   │   ├── __init__.py
 │   │   └── repository.py       # Carga/guardado atómico de clong_data.json (canciones y preferencias)
-│   └── ui/                     # Interfaz gráfica PySide6 (modo oscuro minimalista)
+│   └── ui/                     # Interfaz gráfica de escritorio construida con PySide6
 │       ├── __init__.py
 │       ├── styles.qss          # Hoja de estilos oscura minimalista
 │       ├── main_window.py      # Ventana principal, sidebar colapsable y atajos globales
@@ -64,6 +65,7 @@ Clong/
 │       └── widgets/            # Componentes reutilizables (indicador de pulsos, fila de bloque, etc.)
 │           └── __init__.py
 └── tests/                      # Pruebas unitarias (pytest)
+    ├── test_paths.py           # Resolución de rutas en modo desarrollo y PyInstaller
     ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
     ├── test_timeline.py        # Precisión cero drift en piezas largas, cambios de BPM y count-in
     ├── test_synth.py           # Validación de timbres, envolventes y ausencia de clipping
@@ -96,7 +98,7 @@ python -m venv venv
 
 ### 2. Instalar dependencias
 
-*(A partir del Commit 2, cuando existan los archivos `requirements*.txt`)*:
+Con el entorno virtual activado:
 
 ```powershell
 python -m pip install --upgrade pip
@@ -130,22 +132,31 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
+**Progreso actual:** 2 / 12 commits completados (`chore: setup python project structure, dependencies and path resolver`).
+
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
-| # | Conventional Commit sugerido | Alcance de la entrega |
-| :-: | :--- | :--- |
-| **1** | `docs: initialize repository with README and gitignore` | *(Actual)* Creación de `.gitignore` (Python/Windows/PyInstaller/datos locales) y `README.md` con arquitectura, pipeline y roadmap completo. |
-| **2** | `chore: setup python project structure, dependencies and path resolver` | Esqueleto de carpetas (`src/`, `tests/`), `requirements.txt`, `requirements-dev.txt`, `main.py` inicial y `src/core/paths.py` preparado para ejecución local y `PyInstaller` (`sys.frozen` / `sys.executable`). |
-| **3** | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
-| **4** | `feat(core): build sample-accurate zero-drift timeline generator with count-in` | Generador `Timeline` basado en `float64` acumulado a 44,100 Hz; eventos con 3 niveles de acentuación (*Downbeat*, *Beat*, *Sub-beat*); `count-in` configurable y generación desde cualquier bloque; pruebas de precisión cero drift en piezas largas en `tests/test_timeline.py`. |
-| **5** | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
-| **6** | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI y script de prueba auditiva por consola. |
-| **7** | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
-| **8** | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss`), barra lateral izquierda desplegable/colapsable (expandida con texto / contraída a iconos) y navegación entre las vistas **Canciones** y **Editor y Reproductor**. |
-| **9** | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando compases totales y duración estimada. |
-| **10** | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos: agregar, editar, eliminar, duplicar, reordenar (drag-and-drop y botones subir/bajar), selección de compás, modo compuesto, BPM y subdivisión, con rangos acumulados y duración en tiempo real. |
-| **11** | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
-| **12** | `build: configure PyInstaller packaging for Windows standalone executable` | Archivo `clong.spec` (versionado explícitamente), guía/script de compilación a `dist/Clong.exe` y verificación de persistencia de `clong_data.json` junto al ejecutable. |
+| # | Estado | Conventional Commit sugerido | Alcance de la entrega |
+| :-: | :-: | :--- | :--- |
+| **1** | ✅ | `docs: initialize repository with README and gitignore` | Creación de `.gitignore` (Python/Windows/PyInstaller/datos locales) y `README.md` con arquitectura, pipeline y roadmap completo. |
+| **2** | ✅ | `chore: setup python project structure, dependencies and path resolver` | Esqueleto de carpetas (`src/`, `tests/`), `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `main.py` inicial, `src/core/paths.py` compatible con `PyInstaller` y pruebas en `tests/test_paths.py`. |
+| **3** | ⬜ | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
+| **4** | ⬜ | `feat(core): build sample-accurate zero-drift timeline generator with count-in` | Generador `Timeline` basado en `float64` acumulado a 44,100 Hz; eventos con 3 niveles de acentuación (*Downbeat*, *Beat*, *Sub-beat*); `count-in` configurable y generación desde cualquier bloque; pruebas de precisión cero drift en piezas largas en `tests/test_timeline.py`. |
+| **5** | ⬜ | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
+| **6** | ⬜ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI y script de prueba auditiva por consola. |
+| **7** | ⬜ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
+| **8** | ⬜ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss`), barra lateral izquierda desplegable/colapsable (expandida con texto / contraída a iconos) y navegación entre las vistas **Canciones** y **Editor y Reproductor**. |
+| **9** | ⬜ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando compases totales y duración estimada. |
+| **10** | ⬜ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos: agregar, editar, eliminar, duplicar, reordenar (drag-and-drop y botones subir/bajar), selección de compás, modo compuesto, BPM y subdivisión, con rangos acumulados y duración en tiempo real. |
+| **11** | ⬜ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
+| **12** | ⬜ | `build: configure PyInstaller packaging for Windows standalone executable` | Archivo `clong.spec` (versionado explícitamente), guía/script de compilación a `dist/Clong.exe` y verificación de persistencia de `clong_data.json` junto al ejecutable. |
+
+---
+
+## Decisiones técnicas registradas
+
+- **Separación de rutas persistentes vs. recursos empaquetados (Commit 2):** `src/core/paths.py` distingue `get_app_dir()` (siempre junto a `sys.executable` en modo `sys.frozen`, donde se guarda `clong_data.json`) de `get_resource_dir()` (apunta a `sys._MEIPASS` en ejecutable `--onefile` para recursos estáticos de solo lectura como `styles.qss`).
+- **Configuración de `pytest` mediante `pyproject.toml` (Commit 2):** Se añade un `pyproject.toml` mínimo con `pythonpath = ["."]` y `testpaths = ["tests"]` para que `pytest -v` funcione directamente desde PowerShell en Windows sin configurar variables de entorno `PYTHONPATH`.
 
 ---
 

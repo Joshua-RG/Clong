@@ -1,0 +1,3 @@
+# Dependencias de desarrollo, pruebas y empaquetado
+pytest>=8.0,<9.0
+pyinstaller>=6.10,<7.0
