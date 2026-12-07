@@ -1,0 +1,76 @@
+# Clong — .gitignore (Python / Windows / PySide6 / PyInstaller)
+
+
+# Bytecode y cachés de Python 
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Entornos virtuales 
+venv/
+.venv/
+env/
+ENV/
+.virtualenv/
+
+# Empaquetado y compilación 
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+*.manifest
+# Ignorar archivos .spec generados temporalmente por PyInstaller.
+# Si en la fase de empaquetado se versiona un spec oficial,
+# se añadirá una excepción explícita aquí (!clong.spec).
+*.spec
+
+# Pruebas, cobertura y linters 
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.cache/
+pytestdebug.log
+
+# Datos locales de la aplicación y archivos de prueba 
+clong_data.json
+clong_data*.json
+*.local.json
+*.log
+*.wav
+*.mp3
+
+# Variables de entorno
+.env
+.env.*
+
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Archivos del sistema operativo 
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store
