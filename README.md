@@ -132,7 +132,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 2 / 12 commits completados (`chore: setup python project structure, dependencies and path resolver`).
+**Progreso actual:** 3 / 12 commits completados (`feat(core): implement musical models, time signatures and extensible subdivisions`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -140,7 +140,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | :-: | :-: | :--- | :--- |
 | **1** | ✅ | `docs: initialize repository with README and gitignore` | Creación de `.gitignore` (Python/Windows/PyInstaller/datos locales) y `README.md` con arquitectura, pipeline y roadmap completo. |
 | **2** | ✅ | `chore: setup python project structure, dependencies and path resolver` | Esqueleto de carpetas (`src/`, `tests/`), `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `main.py` inicial, `src/core/paths.py` compatible con `PyInstaller` y pruebas en `tests/test_paths.py`. |
-| **3** | ⬜ | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
+| **3** | ✅ | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
 | **4** | ⬜ | `feat(core): build sample-accurate zero-drift timeline generator with count-in` | Generador `Timeline` basado en `float64` acumulado a 44,100 Hz; eventos con 3 niveles de acentuación (*Downbeat*, *Beat*, *Sub-beat*); `count-in` configurable y generación desde cualquier bloque; pruebas de precisión cero drift en piezas largas en `tests/test_timeline.py`. |
 | **5** | ⬜ | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
 | **6** | ⬜ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI y script de prueba auditiva por consola. |
@@ -157,6 +157,8 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 
 - **Separación de rutas persistentes vs. recursos empaquetados (Commit 2):** `src/core/paths.py` distingue `get_app_dir()` (siempre junto a `sys.executable` en modo `sys.frozen`, donde se guarda `clong_data.json`) de `get_resource_dir()` (apunta a `sys._MEIPASS` en ejecutable `--onefile` para recursos estáticos de solo lectura como `styles.qss`).
 - **Configuración de `pytest` mediante `pyproject.toml` (Commit 2):** Se añade un `pyproject.toml` mínimo con `pythonpath = ["."]` y `testpaths = ["tests"]` para que `pytest -v` funcione directamente desde PowerShell en Windows sin configurar variables de entorno `PYTHONPATH`.
+- **Unidad de BPM en compases compuestos (Commit 3):** En `6/8`, `9/8`, `12/8` el usuario elige explícitamente entre `Negra con puntillo (♩.)` (pulso ternario estándar en piano: `Pulso` marca los grupos ternarios y `Corcheas` divide cada grupo en 3) o `Corchea (♪)` (ideal para estudio lento: marca cada corchea al BPM indicado preservando los acentos ternarios en los tiempos 1, 4, 7, 10).
+- **Subdivisiones extensibles mediante `SubdivisionRegistry` (Commit 3):** Cada subdivisión se registra como un `SubdivisionSpec` desacoplado que construye un `MeasurePattern` inmutable (`MeasureStep` + `AccentLevel`). Añadir tresillos o semicorcheas en el futuro no requerirá reescribir la línea de tiempo ni el motor de audio.
 
 ---
 
