@@ -22,12 +22,19 @@ from src.core.music import (
     SubdivisionSpec,
     TimeSignature,
 )
+from src.core.timeline import (
+    DEFAULT_SAMPLE_RATE,
+    Timeline,
+    TimelineEvent,
+    build_timeline,
+)
 
 __all__ = [
     "AccentLevel",
     "AppSettings",
     "BlockRange",
     "CompoundBpmUnit",
+    "DEFAULT_SAMPLE_RATE",
     "IntervalBlock",
     "MAX_BPM",
     "MIN_BPM",
@@ -41,5 +48,8 @@ __all__ = [
     "SubdivisionSpec",
     "Timbre",
     "TimeSignature",
+    "Timeline",
+    "TimelineEvent",
+    "build_timeline",
     "format_duration",
 ]
