@@ -359,3 +359,64 @@ QMessageBox QLabel {
     color: #ECEFF4;
     font-size: 13px;
 }
+
+/* --- Editor de bloques de intervalos --- */
+QListWidget#BlockList {
+    background-color: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#BlockList::item {
+    background-color: transparent;
+    border: none;
+    padding: 0px;
+}
+
+QListWidget#BlockList::item:selected {
+    background-color: transparent;
+}
+
+QFrame#BlockCard {
+    background-color: #171B23;
+    border: 1px solid #242A36;
+    border-radius: 10px;
+}
+
+QFrame#BlockCard:hover {
+    border-color: #353F52;
+}
+
+QFrame#BlockCard[playingBlock="true"] {
+    background-color: #1D2129;
+    border: 1.5px solid #E5A93B;
+}
+
+QLabel#RangeBadge {
+    background-color: rgba(229, 169, 59, 0.14);
+    color: #F2BE5C;
+    border: 1px solid rgba(229, 169, 59, 0.30);
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLabel#FieldLabel {
+    color: #7D8798;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLineEdit#BlockLabelInput {
+    background-color: #12151C;
+    border: 1px solid #232936;
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QLineEdit#BlockLabelInput:focus {
+    border-color: #E5A93B;
+}

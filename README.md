@@ -65,7 +65,8 @@ Clong/
 │       ├── editor_view.py      # Vista combinada de reproductor en vivo y editor de intervalos
 │       └── widgets/            # Componentes reutilizables
 │           ├── __init__.py
-│           └── sidebar.py      # Barra lateral izquierda desplegable/colapsable animada
+│           ├── sidebar.py      # Barra lateral izquierda desplegable/colapsable animada
+│           └── block_card.py   # Tarjeta editable compacta de bloque de intervalos
 └── tests/                      # Pruebas unitarias (pytest)
     ├── test_paths.py           # Resolución de rutas en modo desarrollo y PyInstaller
     ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
@@ -74,7 +75,8 @@ Clong/
     ├── test_engine.py          # Renderizado exacto por muestras, pausa/reanudación y cambio en vivo
     ├── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
     ├── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
-    └── test_songs_view.py      # Pruebas headless de gestión CRUD y búsqueda en SongsView
+    ├── test_songs_view.py      # Pruebas headless de gestión CRUD y búsqueda en SongsView
+    └── test_editor_view.py     # Pruebas headless del editor de bloques, reordenamiento y cálculos
 ```
 
 > **Nota sobre la sincronización UI ↔ Audio:** El hilo de audio nunca bloquea ni llama directamente a Qt. El motor mantiene su estado actual (muestra en curso, índice de evento, bloque activo, compás y pulso actual) de forma liviana y thread-safe; la UI consulta ese estado a ~60 Hz mediante un `QTimer` únicamente para pintar indicadores visuales.
@@ -137,7 +139,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 9 / 12 commits completados (`feat(ui): build songs management view`).
+**Progreso actual:** 10 / 12 commits completados (`feat(ui): build interval blocks editor with reorder and real-time calculations`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -152,7 +154,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | **7** | ✅ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
 | **8** | ✅ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss` en ámbar cálido), iconos vectoriales `QPainter`, barra lateral izquierda desplegable/colapsable persistente y navegación entre **Canciones** y **Editor y Reproductor**. |
 | **9** | ✅ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, buscar, crear (con opción de obra de ejemplo), abrir, renombrar, duplicar y eliminar canciones, mostrando bloques, compases totales, rango de BPM y duración estimada. |
-| **10** | ⬜ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos: agregar, editar, eliminar, duplicar, reordenar (drag-and-drop y botones subir/bajar), selección de compás, modo compuesto, BPM y subdivisión, con rangos acumulados y duración en tiempo real. |
+| **10** | ✅ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos en tarjetas compactas de 2 filas: agregar, edición en línea sin pérdida de foco, eliminar, duplicar, reordenar (drag-and-drop y botones `↑`/`↓`), selector de compás extensible (`Otro...`), selector condicional de unidad compuesta (`♩.` vs `♪`), BPM, subdivisión y cálculo en vivo de rangos acumulados y duración total. |
 | **11** | ⬜ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
 | **12** | ⬜ | `build: configure PyInstaller packaging for Windows standalone executable` | Archivo `clong.spec` (versionado explícitamente), guía/script de compilación a `dist/Clong.exe` y verificación de persistencia de `clong_data.json` junto al ejecutable. |
 
@@ -169,6 +171,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 - **Cierre de stream fuera del lock y `blocksize=512` (Commit 6):** En `src/audio/engine.py`, `stream.stop()` y `stream.close()` se ejecutan siempre fuera de `self._lock` para eliminar cualquier posibilidad de deadlock con el hilo de PortAudio. El tamaño de bloque por defecto (`512` muestras ≈ `11.6 ms` a 44.1 kHz) ofrece respuesta ágil sin xruns en Windows, y en `pause()` se libera el dispositivo conservando exactamente `sample_index` para reanudar sin drift.
 - **Escritura atómica y recuperación segura en JSON (Commit 7):** `src/storage/repository.py` guarda `clong_data.json` en UTF-8 legible (`ensure_ascii=False`) mediante archivo temporal + `os.fsync` + `os.replace` para evitar corrupción ante cierres inesperados, e incluye `load_safe()` que respalda automáticamente un archivo dañado (`clong_data.corrupt.<timestamp>.json`) antes de restaurar valores por defecto.
 - **Identidad visual oscura minimalista e iconos vectoriales (Commit 8):** Tema oscuro carbón (`#0F1115` / `#14171D` / `#171B23`) con acento **ámbar/dorado cálido** (`#E5A93B`) diseñado para estudio con poca luz, e iconos dibujados por código con `QPainter` a 2x HiDPI (`src/ui/icons.py`) para evitar archivos gráficos externos. Los bloques del editor usarán tarjetas compactas en lista vertical.
+- **Edición en línea y recálculo in-place de bloques (Commit 10):** Cada `BlockCard` permite editar etiqueta, compases, compás (presets + diálogo validado `Otro...`), unidad compuesta (visible solo en `6/8`, `9/8`, `12/8`, etc.), BPM y subdivisión directamente en la tarjeta; al cambiar un valor se actualizan los rangos (`Comp. 1–5`, `Comp. 6–10`) y la duración total *in-place* sin reconstruir widgets ni perder foco, y el drag-and-drop (`BlockListWidget`) reconstruye limpiamente las tarjetas a partir del nuevo orden de `block_id`.
 
 ---
 

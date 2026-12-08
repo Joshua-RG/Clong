@@ -1,5 +1,6 @@
 """Widgets reutilizables de la interfaz gráfica de Clong."""
 
+from src.ui.widgets.block_card import BlockCard
 from src.ui.widgets.sidebar import (
     SIDEBAR_COLLAPSED_WIDTH,
     SIDEBAR_EXPANDED_WIDTH,
@@ -9,6 +10,7 @@ from src.ui.widgets.sidebar import (
 )
 
 __all__ = [
+    "BlockCard",
     "CollapsibleSidebar",
     "SIDEBAR_COLLAPSED_WIDTH",
     "SIDEBAR_EXPANDED_WIDTH",

@@ -199,3 +199,43 @@ def make_trash_icon(color: str = "#E06C6C") -> QIcon:
         p.drawLine(QPointF(s * 0.57, s * 0.42), QPointF(s * 0.57, s * 0.68))
 
     return _render_icon(18, draw)
+
+
+def make_arrow_up_icon(color: str = "#9AA3B5") -> QIcon:
+    """Flecha minimalista hacia arriba para reordenar bloques."""
+
+    def draw(p: QPainter, s: float) -> None:
+        pen = QPen(QColor(color), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.drawLine(QPointF(s * 0.50, s * 0.24), QPointF(s * 0.50, s * 0.78))
+        p.drawLine(QPointF(s * 0.28, s * 0.46), QPointF(s * 0.50, s * 0.24))
+        p.drawLine(QPointF(s * 0.72, s * 0.46), QPointF(s * 0.50, s * 0.24))
+
+    return _render_icon(16, draw)
+
+
+def make_arrow_down_icon(color: str = "#9AA3B5") -> QIcon:
+    """Flecha minimalista hacia abajo para reordenar bloques."""
+
+    def draw(p: QPainter, s: float) -> None:
+        pen = QPen(QColor(color), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.drawLine(QPointF(s * 0.50, s * 0.22), QPointF(s * 0.50, s * 0.76))
+        p.drawLine(QPointF(s * 0.28, s * 0.54), QPointF(s * 0.50, s * 0.76))
+        p.drawLine(QPointF(s * 0.72, s * 0.54), QPointF(s * 0.50, s * 0.76))
+
+    return _render_icon(16, draw)
+
+
+def make_grip_icon(color: str = "#5D6678") -> QIcon:
+    """Agarre de 6 puntos indicando que la tarjeta se puede arrastrar."""
+
+    def draw(p: QPainter, s: float) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color))
+        r = s * 0.075
+        for x in (0.36, 0.64):
+            for y in (0.26, 0.50, 0.74):
+                p.drawEllipse(QPointF(s * x, s * y), r, r)
+
+    return _render_icon(16, draw)

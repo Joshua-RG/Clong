@@ -4,12 +4,9 @@ from __future__ import annotations
 
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
-    QFrame,
     QHBoxLayout,
-    QLabel,
     QMainWindow,
     QStackedWidget,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -18,6 +15,7 @@ from src.audio.engine import MetronomeEngine
 from src.core.models import Song
 from src.core.paths import get_resource_path
 from src.storage.repository import AppData, JsonRepository
+from src.ui.editor_view import EditorView
 from src.ui.icons import make_app_icon
 from src.ui.songs_view import SongsView
 from src.ui.widgets.sidebar import VIEW_EDITOR, VIEW_SONGS, CollapsibleSidebar
@@ -27,67 +25,6 @@ def load_stylesheet() -> str:
     """Carga la hoja de estilos QSS compatible con desarrollo y PyInstaller."""
     qss_path = get_resource_path("src", "ui", "styles.qss")
     return qss_path.read_text(encoding="utf-8")
-
-
-class _EditorPlaceholderView(QWidget):
-    """Vista temporal del Editor y Reproductor que se implementará en los Commits 10 y 11."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(32, 28, 32, 28)
-        layout.setSpacing(16)
-
-        header = QVBoxLayout()
-        header.setSpacing(4)
-        self._title_label = QLabel("Editor y Reproductor", self)
-        self._title_label.setObjectName("ViewTitle")
-        self._subtitle_label = QLabel(
-            "Programa bloques de intervalos y practica en tiempo real sin drift.", self
-        )
-        self._subtitle_label.setObjectName("ViewSubtitle")
-        header.addWidget(self._title_label)
-        header.addWidget(self._subtitle_label)
-        layout.addLayout(header)
-
-        card = QFrame(self)
-        card.setObjectName("Card")
-        card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(20, 18, 20, 18)
-        card_layout.setSpacing(10)
-
-        badge_label = QLabel("PRÓXIMO: COMMITS 10–11", card)
-        badge_label.setObjectName("AccentBadge")
-        badge_row = QHBoxLayout()
-        badge_row.setContentsMargins(0, 0, 0, 0)
-        badge_row.addWidget(badge_label)
-        badge_row.addStretch(1)
-
-        self._detail_label = QLabel("", card)
-        self._detail_label.setObjectName("MutedText")
-        self._detail_label.setWordWrap(True)
-
-        card_layout.addLayout(badge_row)
-        card_layout.addWidget(self._detail_label)
-        layout.addWidget(card)
-        layout.addStretch(1)
-
-    def update_summary(self, song: Song | None, engine_info: str) -> None:
-        if song is None:
-            self._title_label.setText("Editor y Reproductor")
-            self._detail_label.setText(
-                f"Ninguna canción abierta todavía. Crea o abre una desde la vista Canciones.\n\n{engine_info}"
-            )
-            return
-
-        self._title_label.setText(f"Editor — {song.name}")
-        self._detail_label.setText(
-            f"Canción activa: {song.name} · {len(song.blocks)} bloque(s) · "
-            f"{song.total_measures} compases · Duración {song.format_duration()}.\n\n"
-            f"{engine_info}\n\n"
-            "En el Commit 10 se incorporarán las tarjetas editables de intervalos y en el "
-            "Commit 11 el reproductor sincronizado con indicador visual de pulsos."
-        )
 
 
 class MainWindow(QMainWindow):
@@ -140,6 +77,10 @@ class MainWindow(QMainWindow):
         return self._songs_view
 
     @property
+    def editor_view(self) -> EditorView:
+        return self._editor_view
+
+    @property
     def active_song_id(self) -> str | None:
         return self._active_song_id
 
@@ -163,8 +104,8 @@ class MainWindow(QMainWindow):
     def _configure_window(self) -> None:
         self.setWindowTitle(f"{__app_name__} — Metrónomo Programable")
         self.setWindowIcon(make_app_icon())
-        self.setMinimumSize(920, 620)
-        self.resize(1120, 720)
+        self.setMinimumSize(940, 640)
+        self.resize(1160, 740)
 
     def _build_ui(self) -> None:
         root = QWidget(self)
@@ -192,7 +133,11 @@ class MainWindow(QMainWindow):
         self._songs_view.song_duplicated.connect(self.duplicate_song)
         self._songs_view.song_deleted.connect(self.delete_song)
 
-        self._editor_view = _EditorPlaceholderView(parent=self._stack)
+        self._editor_view = EditorView(parent=self._stack)
+        self._editor_view.song_changed.connect(self._on_active_song_edited)
+        self._editor_view.go_to_songs_requested.connect(
+            lambda: self.switch_view(VIEW_SONGS)
+        )
 
         self._view_indices[VIEW_SONGS] = self._stack.addWidget(self._songs_view)
         self._view_indices[VIEW_EDITOR] = self._stack.addWidget(self._editor_view)
@@ -204,14 +149,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_views(self) -> None:
         self._songs_view.set_songs(self._app_data.songs, self._active_song_id)
-        settings = self._app_data.settings
-        engine_info = (
-            f"Motor de audio listo a {self._engine.sample_rate:,} Hz · "
-            f"Timbre: {settings.timbre.display_name} · "
-            f"Volumen: {int(round(settings.volume * 100))}% · "
-            f"Count-in: {settings.count_in_measures} compás(es)."
-        )
-        self._editor_view.update_summary(self.active_song, engine_info)
+        self._editor_view.set_song(self.active_song)
 
     def switch_view(self, view_id: str) -> None:
         """Cambia la vista activa en el contenedor principal."""
@@ -277,6 +215,11 @@ class MainWindow(QMainWindow):
 
         self._repository.save(self._app_data)
         self._refresh_views()
+
+    def _on_active_song_edited(self, _song: Song) -> None:
+        """Persiste cambios de bloques en tiempo real y refresca los resúmenes de Canciones."""
+        self._repository.save(self._app_data)
+        self._songs_view.set_songs(self._app_data.songs, self._active_song_id)
 
     def _on_sidebar_collapsed_changed(self, collapsed: bool) -> None:
         self._app_data.settings.sidebar_collapsed = collapsed
