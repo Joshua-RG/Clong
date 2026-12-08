@@ -58,19 +58,22 @@ Clong/
 │   │   └── repository.py       # Carga/guardado atómico de clong_data.json (canciones y preferencias)
 │   └── ui/                     # Interfaz gráfica de escritorio construida con PySide6
 │       ├── __init__.py
-│       ├── styles.qss          # Hoja de estilos oscura minimalista
+│       ├── styles.qss          # Hoja de estilos oscura minimalista (acento ámbar cálido)
+│       ├── icons.py            # Iconos vectoriales QPainter (nítidos en HiDPI, sin PNG/SVG)
 │       ├── main_window.py      # Ventana principal, sidebar colapsable y atajos globales
 │       ├── songs_view.py       # Vista de gestión de canciones (crear, duplicar, renombrar, eliminar)
 │       ├── editor_view.py      # Vista combinada de reproductor en vivo y editor de intervalos
-│       └── widgets/            # Componentes reutilizables (indicador de pulsos, fila de bloque, etc.)
-│           └── __init__.py
+│       └── widgets/            # Componentes reutilizables
+│           ├── __init__.py
+│           └── sidebar.py      # Barra lateral izquierda desplegable/colapsable animada
 └── tests/                      # Pruebas unitarias (pytest)
     ├── test_paths.py           # Resolución de rutas en modo desarrollo y PyInstaller
     ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
     ├── test_timeline.py        # Precisión cero drift en piezas largas, cambios de BPM y count-in
     ├── test_synth.py           # Validación de timbres, envolventes y ausencia de clipping
     ├── test_engine.py          # Renderizado exacto por muestras, pausa/reanudación y cambio en vivo
-    └── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
+    ├── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
+    └── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
 ```
 
 > **Nota sobre la sincronización UI ↔ Audio:** El hilo de audio nunca bloquea ni llama directamente a Qt. El motor mantiene su estado actual (muestra en curso, índice de evento, bloque activo, compás y pulso actual) de forma liviana y thread-safe; la UI consulta ese estado a ~60 Hz mediante un `QTimer` únicamente para pintar indicadores visuales.
@@ -133,7 +136,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 7 / 12 commits completados (`feat(storage): add local JSON persistence for songs and preferences`).
+**Progreso actual:** 8 / 12 commits completados (`feat(ui): create dark minimalist main window with collapsible sidebar`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -146,7 +149,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | **5** | ✅ | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
 | **6** | ✅ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI, pruebas en `tests/test_engine.py` y demo auditiva por consola. |
 | **7** | ✅ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
-| **8** | ⬜ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss`), barra lateral izquierda desplegable/colapsable (expandida con texto / contraída a iconos) y navegación entre las vistas **Canciones** y **Editor y Reproductor**. |
+| **8** | ✅ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss` en ámbar cálido), iconos vectoriales `QPainter`, barra lateral izquierda desplegable/colapsable persistente y navegación entre **Canciones** y **Editor y Reproductor**. |
 | **9** | ⬜ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando compases totales y duración estimada. |
 | **10** | ⬜ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos: agregar, editar, eliminar, duplicar, reordenar (drag-and-drop y botones subir/bajar), selección de compás, modo compuesto, BPM y subdivisión, con rangos acumulados y duración en tiempo real. |
 | **11** | ⬜ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
@@ -164,6 +167,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 - **Bancos de sonido pre-sintetizados y deterministas (Commit 5):** `src/audio/synth.py` pre-genera buffers mono `float32` deterministas (semillas fijas de `np.random.default_rng`) con rampas raised-cosine anti-clic en inicio/fin y sin archivos `.wav`. Esto evita cálculos trigonométricos o asignaciones de memoria dentro del callback de audio en tiempo real y permite cambiar de timbre instantáneamente sin glitches.
 - **Cierre de stream fuera del lock y `blocksize=512` (Commit 6):** En `src/audio/engine.py`, `stream.stop()` y `stream.close()` se ejecutan siempre fuera de `self._lock` para eliminar cualquier posibilidad de deadlock con el hilo de PortAudio. El tamaño de bloque por defecto (`512` muestras ≈ `11.6 ms` a 44.1 kHz) ofrece respuesta ágil sin xruns en Windows, y en `pause()` se libera el dispositivo conservando exactamente `sample_index` para reanudar sin drift.
 - **Escritura atómica y recuperación segura en JSON (Commit 7):** `src/storage/repository.py` guarda `clong_data.json` en UTF-8 legible (`ensure_ascii=False`) mediante archivo temporal + `os.fsync` + `os.replace` para evitar corrupción ante cierres inesperados, e incluye `load_safe()` que respalda automáticamente un archivo dañado (`clong_data.corrupt.<timestamp>.json`) antes de restaurar valores por defecto.
+- **Identidad visual oscura minimalista e iconos vectoriales (Commit 8):** Tema oscuro carbón (`#0F1115` / `#14171D` / `#171B23`) con acento **ámbar/dorado cálido** (`#E5A93B`) diseñado para estudio con poca luz, e iconos dibujados por código con `QPainter` a 2x HiDPI (`src/ui/icons.py`) para evitar archivos gráficos externos. Los bloques del editor usarán tarjetas compactas en lista vertical.
 
 ---
 

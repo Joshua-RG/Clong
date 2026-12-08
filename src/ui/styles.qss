@@ -1,0 +1,289 @@
+/* ==========================================================================
+   Clong — Tema Oscuro Minimalista (Estudio Acústico / Ámbar Cálido)
+   ========================================================================== */
+
+* {
+    font-family: "Segoe UI", "Inter", sans-serif;
+    outline: none;
+}
+
+QMainWindow,
+QWidget#RootContainer {
+    background-color: #0F1115;
+    color: #ECEFF4;
+}
+
+/* --- Barra lateral colapsable --- */
+QFrame#Sidebar {
+    background-color: #14171D;
+    border-right: 1px solid #232834;
+}
+
+QLabel#BrandTitle {
+    color: #ECEFF4;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+}
+
+QLabel#BrandSubtitle {
+    color: #7D8798;
+    font-size: 11px;
+}
+
+QLabel#VersionLabel {
+    color: #5E6778;
+    font-size: 11px;
+    padding: 4px 6px;
+}
+
+QPushButton#SidebarToggleBtn {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 6px;
+    min-width: 30px;
+    max-width: 30px;
+    min-height: 30px;
+    max-height: 30px;
+}
+
+QPushButton#SidebarToggleBtn:hover {
+    background-color: #202530;
+    border-color: #2B3242;
+}
+
+QPushButton#SidebarToggleBtn:pressed {
+    background-color: #282E3C;
+}
+
+QPushButton[navButton="true"] {
+    background-color: transparent;
+    color: #9AA3B5;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QPushButton[navButton="true"][collapsed="true"] {
+    padding: 10px 0px;
+    text-align: center;
+}
+
+QPushButton[navButton="true"]:hover {
+    background-color: #1D222D;
+    color: #ECEFF4;
+}
+
+QPushButton[navButton="true"][active="true"] {
+    background-color: rgba(229, 169, 59, 0.14);
+    color: #F2BE5C;
+    border: 1px solid rgba(229, 169, 59, 0.32);
+    font-weight: 600;
+}
+
+/* --- Contenedor de vistas --- */
+QStackedWidget#ContentStack {
+    background-color: #0F1115;
+}
+
+QFrame#Card {
+    background-color: #171B23;
+    border: 1px solid #242A36;
+    border-radius: 10px;
+}
+
+QLabel#ViewTitle {
+    color: #ECEFF4;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+QLabel#ViewSubtitle {
+    color: #8E97A8;
+    font-size: 13px;
+}
+
+QLabel#MutedText {
+    color: #7D8798;
+    font-size: 12px;
+}
+
+QLabel#AccentBadge {
+    background-color: rgba(229, 169, 59, 0.14);
+    color: #F2BE5C;
+    border: 1px solid rgba(229, 169, 59, 0.30);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* --- Botones generales --- */
+QPushButton {
+    background-color: #1E232E;
+    color: #ECEFF4;
+    border: 1px solid #2C3344;
+    border-radius: 7px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QPushButton:hover {
+    background-color: #262C3A;
+    border-color: #3A4357;
+}
+
+QPushButton:pressed {
+    background-color: #1B202A;
+}
+
+QPushButton:disabled {
+    color: #5C6475;
+    background-color: #161A22;
+    border-color: #202530;
+}
+
+QPushButton[variant="primary"] {
+    background-color: #E5A93B;
+    color: #111318;
+    border: 1px solid #E5A93B;
+    font-weight: 600;
+}
+
+QPushButton[variant="primary"]:hover {
+    background-color: #F0BA54;
+    border-color: #F0BA54;
+}
+
+QPushButton[variant="primary"]:pressed {
+    background-color: #CC9228;
+    border-color: #CC9228;
+}
+
+QPushButton[variant="danger"] {
+    background-color: transparent;
+    color: #E06C6C;
+    border: 1px solid rgba(224, 108, 108, 0.35);
+}
+
+QPushButton[variant="danger"]:hover {
+    background-color: rgba(224, 108, 108, 0.14);
+    border-color: #E06C6C;
+}
+
+QPushButton[variant="ghost"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: #9AA3B5;
+}
+
+QPushButton[variant="ghost"]:hover {
+    background-color: #202530;
+    color: #ECEFF4;
+}
+
+/* --- Inputs, SpinBoxes y ComboBoxes --- */
+QLineEdit,
+QSpinBox,
+QDoubleSpinBox,
+QComboBox {
+    background-color: #13161D;
+    color: #ECEFF4;
+    border: 1px solid #2A3140;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    selection-background-color: #E5A93B;
+    selection-color: #111318;
+}
+
+QLineEdit:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus,
+QComboBox:focus {
+    border-color: #E5A93B;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #181C25;
+    color: #ECEFF4;
+    border: 1px solid #2D3546;
+    selection-background-color: rgba(229, 169, 59, 0.22);
+    selection-color: #F2BE5C;
+    padding: 4px;
+}
+
+/* --- Sliders --- */
+QSlider::groove:horizontal {
+    height: 4px;
+    background-color: #272E3D;
+    border-radius: 2px;
+}
+
+QSlider::sub-page:horizontal {
+    background-color: #E5A93B;
+    border-radius: 2px;
+}
+
+QSlider::handle:horizontal {
+    background-color: #F2BE5C;
+    border: 2px solid #0F1115;
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+}
+
+QSlider::handle:horizontal:hover {
+    background-color: #FFD075;
+}
+
+/* --- Scrollbars minimalistas --- */
+QScrollArea {
+    border: none;
+    background-color: transparent;
+}
+
+QScrollBar:vertical {
+    background-color: transparent;
+    width: 8px;
+    margin: 2px 0;
+}
+
+QScrollBar::handle:vertical {
+    background-color: #2A3140;
+    border-radius: 4px;
+    min-height: 28px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background-color: #3D475C;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical,
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: none;
+    height: 0px;
+}
+
+/* --- Tooltips --- */
+QToolTip {
+    background-color: #1D222D;
+    color: #ECEFF4;
+    border: 1px solid #31394B;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+}
