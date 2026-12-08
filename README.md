@@ -73,7 +73,8 @@ Clong/
     ├── test_synth.py           # Validación de timbres, envolventes y ausencia de clipping
     ├── test_engine.py          # Renderizado exacto por muestras, pausa/reanudación y cambio en vivo
     ├── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
-    └── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
+    ├── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
+    └── test_songs_view.py      # Pruebas headless de gestión CRUD y búsqueda en SongsView
 ```
 
 > **Nota sobre la sincronización UI ↔ Audio:** El hilo de audio nunca bloquea ni llama directamente a Qt. El motor mantiene su estado actual (muestra en curso, índice de evento, bloque activo, compás y pulso actual) de forma liviana y thread-safe; la UI consulta ese estado a ~60 Hz mediante un `QTimer` únicamente para pintar indicadores visuales.
@@ -136,7 +137,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 8 / 12 commits completados (`feat(ui): create dark minimalist main window with collapsible sidebar`).
+**Progreso actual:** 9 / 12 commits completados (`feat(ui): build songs management view`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -150,7 +151,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | **6** | ✅ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI, pruebas en `tests/test_engine.py` y demo auditiva por consola. |
 | **7** | ✅ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
 | **8** | ✅ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss` en ámbar cálido), iconos vectoriales `QPainter`, barra lateral izquierda desplegable/colapsable persistente y navegación entre **Canciones** y **Editor y Reproductor**. |
-| **9** | ⬜ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando compases totales y duración estimada. |
+| **9** | ✅ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, buscar, crear (con opción de obra de ejemplo), abrir, renombrar, duplicar y eliminar canciones, mostrando bloques, compases totales, rango de BPM y duración estimada. |
 | **10** | ⬜ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos: agregar, editar, eliminar, duplicar, reordenar (drag-and-drop y botones subir/bajar), selección de compás, modo compuesto, BPM y subdivisión, con rangos acumulados y duración en tiempo real. |
 | **11** | ⬜ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
 | **12** | ⬜ | `build: configure PyInstaller packaging for Windows standalone executable` | Archivo `clong.spec` (versionado explícitamente), guía/script de compilación a `dist/Clong.exe` y verificación de persistencia de `clong_data.json` junto al ejecutable. |

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -16,9 +15,11 @@ from PySide6.QtWidgets import (
 
 from src import __app_name__
 from src.audio.engine import MetronomeEngine
+from src.core.models import Song
 from src.core.paths import get_resource_path
 from src.storage.repository import AppData, JsonRepository
 from src.ui.icons import make_app_icon
+from src.ui.songs_view import SongsView
 from src.ui.widgets.sidebar import VIEW_EDITOR, VIEW_SONGS, CollapsibleSidebar
 
 
@@ -28,18 +29,10 @@ def load_stylesheet() -> str:
     return qss_path.read_text(encoding="utf-8")
 
 
-class _PlaceholderView(QWidget):
-    """Vista temporal limpia que será reemplazada en los Commits 9, 10 y 11."""
+class _EditorPlaceholderView(QWidget):
+    """Vista temporal del Editor y Reproductor que se implementará en los Commits 10 y 11."""
 
-    def __init__(
-        self,
-        *,
-        badge: str,
-        title: str,
-        subtitle: str,
-        detail: str,
-        parent: QWidget | None = None,
-    ) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 28, 32, 28)
@@ -47,12 +40,14 @@ class _PlaceholderView(QWidget):
 
         header = QVBoxLayout()
         header.setSpacing(4)
-        title_label = QLabel(title, self)
-        title_label.setObjectName("ViewTitle")
-        subtitle_label = QLabel(subtitle, self)
-        subtitle_label.setObjectName("ViewSubtitle")
-        header.addWidget(title_label)
-        header.addWidget(subtitle_label)
+        self._title_label = QLabel("Editor y Reproductor", self)
+        self._title_label.setObjectName("ViewTitle")
+        self._subtitle_label = QLabel(
+            "Programa bloques de intervalos y practica en tiempo real sin drift.", self
+        )
+        self._subtitle_label.setObjectName("ViewSubtitle")
+        header.addWidget(self._title_label)
+        header.addWidget(self._subtitle_label)
         layout.addLayout(header)
 
         card = QFrame(self)
@@ -61,25 +56,38 @@ class _PlaceholderView(QWidget):
         card_layout.setContentsMargins(20, 18, 20, 18)
         card_layout.setSpacing(10)
 
-        badge_label = QLabel(badge, card)
+        badge_label = QLabel("PRÓXIMO: COMMITS 10–11", card)
         badge_label.setObjectName("AccentBadge")
-        badge_label.setSizePolicy(
-            badge_label.sizePolicy().horizontalPolicy(),
-            badge_label.sizePolicy().verticalPolicy(),
-        )
         badge_row = QHBoxLayout()
         badge_row.setContentsMargins(0, 0, 0, 0)
         badge_row.addWidget(badge_label)
         badge_row.addStretch(1)
 
-        detail_label = QLabel(detail, card)
-        detail_label.setObjectName("MutedText")
-        detail_label.setWordWrap(True)
+        self._detail_label = QLabel("", card)
+        self._detail_label.setObjectName("MutedText")
+        self._detail_label.setWordWrap(True)
 
         card_layout.addLayout(badge_row)
-        card_layout.addWidget(detail_label)
+        card_layout.addWidget(self._detail_label)
         layout.addWidget(card)
         layout.addStretch(1)
+
+    def update_summary(self, song: Song | None, engine_info: str) -> None:
+        if song is None:
+            self._title_label.setText("Editor y Reproductor")
+            self._detail_label.setText(
+                f"Ninguna canción abierta todavía. Crea o abre una desde la vista Canciones.\n\n{engine_info}"
+            )
+            return
+
+        self._title_label.setText(f"Editor — {song.name}")
+        self._detail_label.setText(
+            f"Canción activa: {song.name} · {len(song.blocks)} bloque(s) · "
+            f"{song.total_measures} compases · Duración {song.format_duration()}.\n\n"
+            f"{engine_info}\n\n"
+            "En el Commit 10 se incorporarán las tarjetas editables de intervalos y en el "
+            "Commit 11 el reproductor sincronizado con indicador visual de pulsos."
+        )
 
 
 class MainWindow(QMainWindow):
@@ -102,9 +110,14 @@ class MainWindow(QMainWindow):
             volume=settings.volume,
         )
 
+        self._active_song_id: str | None = (
+            self._app_data.songs[0].id if self._app_data.songs else None
+        )
         self._view_indices: dict[str, int] = {}
+
         self._configure_window()
         self._build_ui()
+        self._refresh_views()
 
     @property
     def repository(self) -> JsonRepository:
@@ -121,6 +134,23 @@ class MainWindow(QMainWindow):
     @property
     def sidebar(self) -> CollapsibleSidebar:
         return self._sidebar
+
+    @property
+    def songs_view(self) -> SongsView:
+        return self._songs_view
+
+    @property
+    def active_song_id(self) -> str | None:
+        return self._active_song_id
+
+    @property
+    def active_song(self) -> Song | None:
+        if self._active_song_id is None:
+            return None
+        for song in self._app_data.songs:
+            if song.id == self._active_song_id:
+                return song
+        return None
 
     @property
     def active_view(self) -> str:
@@ -155,35 +185,14 @@ class MainWindow(QMainWindow):
         self._stack = QStackedWidget(root)
         self._stack.setObjectName("ContentStack")
 
-        settings = self._app_data.settings
-        songs_count = len(self._app_data.songs)
+        self._songs_view = SongsView(parent=self._stack)
+        self._songs_view.song_opened.connect(self.open_song)
+        self._songs_view.song_created.connect(self.create_song)
+        self._songs_view.song_renamed.connect(self.rename_song)
+        self._songs_view.song_duplicated.connect(self.duplicate_song)
+        self._songs_view.song_deleted.connect(self.delete_song)
 
-        self._songs_view = _PlaceholderView(
-            badge="PRÓXIMO: COMMIT 9",
-            title="Canciones",
-            subtitle="Gestiona tus partituras de piano con cambios de tempo y compás.",
-            detail=(
-                f"Canciones guardadas actualmente: {songs_count} "
-                f"(archivo: {self._repository.path.name}). "
-                "En el Commit 9 se conectará la lista interactiva para crear, abrir, "
-                "renombrar, duplicar y eliminar canciones."
-            ),
-            parent=self._stack,
-        )
-        self._editor_view = _PlaceholderView(
-            badge="PRÓXIMO: COMMITS 10–11",
-            title="Editor y Reproductor",
-            subtitle="Programa bloques de intervalos y practica en tiempo real sin drift.",
-            detail=(
-                f"Motor de audio listo a {self._engine.sample_rate:,} Hz · "
-                f"Timbre: {settings.timbre.display_name} · "
-                f"Volumen: {int(round(settings.volume * 100))}% · "
-                f"Count-in: {settings.count_in_measures} compás(es). "
-                "En los Commits 10 y 11 se añadirán las tarjetas editables de bloques, "
-                "el indicador visual de pulsos y los atajos Espacio / Esc."
-            ),
-            parent=self._stack,
-        )
+        self._editor_view = _EditorPlaceholderView(parent=self._stack)
 
         self._view_indices[VIEW_SONGS] = self._stack.addWidget(self._songs_view)
         self._view_indices[VIEW_EDITOR] = self._stack.addWidget(self._editor_view)
@@ -193,12 +202,81 @@ class MainWindow(QMainWindow):
 
         self.switch_view(VIEW_SONGS)
 
+    def _refresh_views(self) -> None:
+        self._songs_view.set_songs(self._app_data.songs, self._active_song_id)
+        settings = self._app_data.settings
+        engine_info = (
+            f"Motor de audio listo a {self._engine.sample_rate:,} Hz · "
+            f"Timbre: {settings.timbre.display_name} · "
+            f"Volumen: {int(round(settings.volume * 100))}% · "
+            f"Count-in: {settings.count_in_measures} compás(es)."
+        )
+        self._editor_view.update_summary(self.active_song, engine_info)
+
     def switch_view(self, view_id: str) -> None:
         """Cambia la vista activa en el contenedor principal."""
         if view_id not in self._view_indices:
             return
         self._stack.setCurrentIndex(self._view_indices[view_id])
         self._sidebar.set_active_view(view_id)
+
+    def open_song(self, song_id: str) -> None:
+        """Selecciona una canción y navega a la vista Editor y Reproductor."""
+        if not any(s.id == song_id for s in self._app_data.songs):
+            return
+        if self._active_song_id != song_id:
+            self._engine.stop()
+        self._active_song_id = song_id
+        self._refresh_views()
+        self.switch_view(VIEW_EDITOR)
+
+    def create_song(self, song: Song, *, open_in_editor: bool = True) -> None:
+        """Agrega y persiste una canción nueva."""
+        self._app_data.songs.append(song)
+        self._active_song_id = song.id
+        self._repository.save(self._app_data)
+        self._refresh_views()
+        if open_in_editor:
+            self.switch_view(VIEW_EDITOR)
+
+    def rename_song(self, song_id: str, new_name: str) -> None:
+        """Renombra una canción existente y persiste el cambio."""
+        cleaned = new_name.strip()
+        if not cleaned:
+            return
+        for song in self._app_data.songs:
+            if song.id == song_id:
+                song.name = cleaned
+                self._repository.save(self._app_data)
+                self._refresh_views()
+                return
+
+    def duplicate_song(self, song_id: str) -> Song | None:
+        """Duplica una canción y la inserta justo debajo de la original."""
+        for idx, song in enumerate(self._app_data.songs):
+            if song.id == song_id:
+                copy = song.duplicate()
+                self._app_data.songs.insert(idx + 1, copy)
+                self._repository.save(self._app_data)
+                self._refresh_views()
+                return copy
+        return None
+
+    def delete_song(self, song_id: str) -> None:
+        """Elimina una canción y actualiza la selección activa si corresponde."""
+        before = len(self._app_data.songs)
+        self._app_data.songs = [s for s in self._app_data.songs if s.id != song_id]
+        if len(self._app_data.songs) == before:
+            return
+
+        if self._active_song_id == song_id:
+            self._engine.stop()
+            self._active_song_id = (
+                self._app_data.songs[0].id if self._app_data.songs else None
+            )
+
+        self._repository.save(self._app_data)
+        self._refresh_views()
 
     def _on_sidebar_collapsed_changed(self, collapsed: bool) -> None:
         self._app_data.settings.sidebar_collapsed = collapsed
