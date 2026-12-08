@@ -239,3 +239,50 @@ def make_grip_icon(color: str = "#5D6678") -> QIcon:
                 p.drawEllipse(QPointF(s * x, s * y), r, r)
 
     return _render_icon(16, draw)
+
+
+def make_pause_icon(color: str = "#111318") -> QIcon:
+    """Icono de pausa minimalista (dos barras redondeadas)."""
+
+    def draw(p: QPainter, s: float) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color))
+        p.drawRoundedRect(QRectF(s * 0.25, s * 0.20, s * 0.18, s * 0.60), 2.0, 2.0)
+        p.drawRoundedRect(QRectF(s * 0.57, s * 0.20, s * 0.18, s * 0.60), 2.0, 2.0)
+
+    return _render_icon(18, draw)
+
+
+def make_stop_icon(color: str = "#ECEFF4") -> QIcon:
+    """Icono de detener minimalista (cuadrado redondeado)."""
+
+    def draw(p: QPainter, s: float) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color))
+        p.drawRoundedRect(QRectF(s * 0.24, s * 0.24, s * 0.52, s * 0.52), 2.5, 2.5)
+
+    return _render_icon(18, draw)
+
+
+def make_volume_icon(color: str = "#9AA3B5") -> QIcon:
+    """Icono minimalista de altavoz/volumen."""
+
+    def draw(p: QPainter, s: float) -> None:
+        pen = QPen(QColor(color), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
+        speaker = QPainterPath()
+        speaker.moveTo(s * 0.18, s * 0.40)
+        speaker.lineTo(s * 0.34, s * 0.40)
+        speaker.lineTo(s * 0.54, s * 0.24)
+        speaker.lineTo(s * 0.54, s * 0.76)
+        speaker.lineTo(s * 0.34, s * 0.60)
+        speaker.lineTo(s * 0.18, s * 0.60)
+        speaker.closeSubpath()
+        p.drawPath(speaker)
+
+        p.drawArc(QRectF(s * 0.52, s * 0.34, s * 0.24, s * 0.32), -45 * 16, 90 * 16)
+        p.drawArc(QRectF(s * 0.56, s * 0.22, s * 0.32, s * 0.56), -48 * 16, 96 * 16)
+
+    return _render_icon(18, draw)

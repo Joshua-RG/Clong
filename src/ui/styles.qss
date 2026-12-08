@@ -420,3 +420,69 @@ QLineEdit#BlockLabelInput {
 QLineEdit#BlockLabelInput:focus {
     border-color: #E5A93B;
 }
+
+/* --- Panel de reproducción en vivo --- */
+QFrame#PlaybackPanel {
+    background-color: #161A22;
+    border: 1px solid #262D3B;
+    border-radius: 12px;
+}
+
+QFrame#PlaybackPanel[countIn="true"] {
+    border: 1px solid rgba(79, 179, 200, 0.55);
+}
+
+QFrame#PlaybackDivider {
+    background-color: #232936;
+    max-height: 1px;
+    min-height: 1px;
+}
+
+QLabel#LiveMeasureLabel {
+    color: #ECEFF4;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#LiveMeasureLabel[countIn="true"] {
+    color: #5EC7DC;
+}
+
+QLabel#LiveTempoLabel {
+    color: #F2BE5C;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QLabel#LiveBlockLabel {
+    color: #C4CBD8;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QLabel#CountInBadge {
+    background-color: rgba(79, 179, 200, 0.16);
+    color: #5EC7DC;
+    border: 1px solid rgba(79, 179, 200, 0.40);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QProgressBar#PlaybackProgress {
+    background-color: #202633;
+    border: none;
+    border-radius: 2px;
+    max-height: 4px;
+    min-height: 4px;
+}
+
+QProgressBar#PlaybackProgress::chunk {
+    background-color: #E5A93B;
+    border-radius: 2px;
+}
+
+QProgressBar#PlaybackProgress[countIn="true"]::chunk {
+    background-color: #4FB3C8;
+}

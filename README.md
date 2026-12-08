@@ -66,7 +66,9 @@ Clong/
 │       └── widgets/            # Componentes reutilizables
 │           ├── __init__.py
 │           ├── sidebar.py      # Barra lateral izquierda desplegable/colapsable animada
-│           └── block_card.py   # Tarjeta editable compacta de bloque de intervalos
+│           ├── block_card.py   # Tarjeta editable compacta de bloque de intervalos
+│           ├── beat_indicator.py # Indicador visual vectorial de pulsos (QPainter)
+│           └── playback_panel.py # Barra de timbre/volumen/count-in y monitor en vivo
 └── tests/                      # Pruebas unitarias (pytest)
     ├── test_paths.py           # Resolución de rutas en modo desarrollo y PyInstaller
     ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
@@ -76,7 +78,8 @@ Clong/
     ├── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
     ├── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
     ├── test_songs_view.py      # Pruebas headless de gestión CRUD y búsqueda en SongsView
-    └── test_editor_view.py     # Pruebas headless del editor de bloques, reordenamiento y cálculos
+    ├── test_editor_view.py     # Pruebas headless del editor de bloques, reordenamiento y cálculos
+    └── test_playback_ui.py     # Pruebas headless de reproducción sincronizada y atajos Espacio/Esc
 ```
 
 > **Nota sobre la sincronización UI ↔ Audio:** El hilo de audio nunca bloquea ni llama directamente a Qt. El motor mantiene su estado actual (muestra en curso, índice de evento, bloque activo, compás y pulso actual) de forma liviana y thread-safe; la UI consulta ese estado a ~60 Hz mediante un `QTimer` únicamente para pintar indicadores visuales.
@@ -139,7 +142,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 10 / 12 commits completados (`feat(ui): build interval blocks editor with reorder and real-time calculations`).
+**Progreso actual:** 11 / 12 commits completados (`feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -155,7 +158,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | **8** | ✅ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss` en ámbar cálido), iconos vectoriales `QPainter`, barra lateral izquierda desplegable/colapsable persistente y navegación entre **Canciones** y **Editor y Reproductor**. |
 | **9** | ✅ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, buscar, crear (con opción de obra de ejemplo), abrir, renombrar, duplicar y eliminar canciones, mostrando bloques, compases totales, rango de BPM y duración estimada. |
 | **10** | ✅ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos en tarjetas compactas de 2 filas: agregar, edición en línea sin pérdida de foco, eliminar, duplicar, reordenar (drag-and-drop y botones `↑`/`↓`), selector de compás extensible (`Otro...`), selector condicional de unidad compuesta (`♩.` vs `♪`), BPM, subdivisión y cálculo en vivo de rangos acumulados y duración total. |
-| **11** | ⬜ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Barra superior (título, timbre, volumen, `count-in`), panel de reproducción sincronizado en vivo (indicador visual de pulsos, estado de `count-in`, compás actual, etiqueta y BPM activos, resaltado automático del bloque en reproducción), botón de reproducir desde cualquier bloque y atajos `Espacio` / `Esc`. |
+| **11** | ✅ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Panel de reproducción sincronizado (`PlaybackPanel` + `BeatIndicatorWidget`), controles persistentes de timbre/volumen/`count-in` en vivo, indicador visual diferenciado en cian para `count-in`, compás/etiqueta/BPM activos, resaltado y auto-scroll del bloque en curso, botón `▶` por bloque y atajos `Espacio` / `Esc` respetando campos de texto. |
 | **12** | ⬜ | `build: configure PyInstaller packaging for Windows standalone executable` | Archivo `clong.spec` (versionado explícitamente), guía/script de compilación a `dist/Clong.exe` y verificación de persistencia de `clong_data.json` junto al ejecutable. |
 
 ---
@@ -172,6 +175,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 - **Escritura atómica y recuperación segura en JSON (Commit 7):** `src/storage/repository.py` guarda `clong_data.json` en UTF-8 legible (`ensure_ascii=False`) mediante archivo temporal + `os.fsync` + `os.replace` para evitar corrupción ante cierres inesperados, e incluye `load_safe()` que respalda automáticamente un archivo dañado (`clong_data.corrupt.<timestamp>.json`) antes de restaurar valores por defecto.
 - **Identidad visual oscura minimalista e iconos vectoriales (Commit 8):** Tema oscuro carbón (`#0F1115` / `#14171D` / `#171B23`) con acento **ámbar/dorado cálido** (`#E5A93B`) diseñado para estudio con poca luz, e iconos dibujados por código con `QPainter` a 2x HiDPI (`src/ui/icons.py`) para evitar archivos gráficos externos. Los bloques del editor usarán tarjetas compactas en lista vertical.
 - **Edición en línea y recálculo in-place de bloques (Commit 10):** Cada `BlockCard` permite editar etiqueta, compases, compás (presets + diálogo validado `Otro...`), unidad compuesta (visible solo en `6/8`, `9/8`, `12/8`, etc.), BPM y subdivisión directamente en la tarjeta; al cambiar un valor se actualizan los rangos (`Comp. 1–5`, `Comp. 6–10`) y la duración total *in-place* sin reconstruir widgets ni perder foco, y el drag-and-drop (`BlockListWidget`) reconstruye limpiamente las tarjetas a partir del nuevo orden de `block_id`.
+- **Sincronización visual sin carga en reposo y atajos inteligentes (Commit 11):** El `QTimer` de 16 ms (~60 Hz) solo corre durante la reproducción activa (0% CPU en reposo) y únicamente pinta `PlaybackSnapshot` sin intervenir nunca en el reloj de audio. Los atajos `Espacio` (Play/Pausa) y `Esc` (Stop) se filtran en `MainWindow.eventFilter` respetando diálogos modales y la escritura dentro de `QLineEdit`; cambiar timbre o volumen actúa en vivo, mientras que editar un bloque detiene la reproducción para mantener la línea de tiempo consistente.
 
 ---
 

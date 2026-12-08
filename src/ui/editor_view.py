@@ -1,4 +1,4 @@
-"""Vista de Editor y Reproductor: edición de bloques de intervalos con cálculo en vivo."""
+"""Vista de Editor y Reproductor: panel en vivo + editor de bloques de intervalos."""
 
 from __future__ import annotations
 
@@ -16,10 +16,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src.core.models import IntervalBlock, Song
+from src.audio.engine import PlaybackSnapshot
+from src.core.models import AppSettings, IntervalBlock, Song
 from src.core.music import SubdivisionId, TimeSignature
 from src.ui.icons import make_plus_icon
 from src.ui.widgets.block_card import BlockCard
+from src.ui.widgets.playback_panel import PlaybackPanel
 
 
 class BlockListWidget(QListWidget):
@@ -54,17 +56,22 @@ class BlockListWidget(QListWidget):
 
 
 class EditorView(QWidget):
-    """Vista de edición de bloques de intervalos (panel de reproducción en vivo en Commit 11)."""
+    """Vista combinada de reproductor sincronizado y edición de bloques de intervalos."""
 
     song_changed = Signal(object)              # Emite Song actualizado para persistencia
     play_from_block_requested = Signal(int)    # Emite block_index 0-based
     go_to_songs_requested = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        settings: AppSettings | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self._song: Song | None = None
         self._cards_by_id: dict[str, BlockCard] = {}
         self._playing_block_index: int | None = None
+        self._initial_settings = settings or AppSettings()
 
         self._build_ui()
         self.set_song(None)
@@ -72,6 +79,14 @@ class EditorView(QWidget):
     @property
     def song(self) -> Song | None:
         return self._song
+
+    @property
+    def playback_panel(self) -> PlaybackPanel:
+        return self._playback_panel
+
+    @property
+    def playing_block_index(self) -> int | None:
+        return self._playing_block_index
 
     @property
     def block_cards(self) -> list[BlockCard]:
@@ -131,30 +146,13 @@ class EditorView(QWidget):
         header.addWidget(self._add_block_btn)
         root.addWidget(self._header_widget)
 
-        # --- Banner reservado para el panel de reproducción sincronizada (Commit 11) ---
-        self._playback_slot = QFrame(self)
-        self._playback_slot.setObjectName("Card")
-        slot_layout = QHBoxLayout(self._playback_slot)
-        slot_layout.setContentsMargins(16, 12, 16, 12)
-        slot_layout.setSpacing(10)
-
-        slot_badge = QLabel("REPRODUCTOR · COMMIT 11", self._playback_slot)
-        slot_badge.setObjectName("AccentBadge")
-        slot_text = QLabel(
-            "Aquí se integrará la barra de timbre, volumen, count-in, indicador visual de "
-            "pulsos en vivo y atajos Espacio / Esc.",
-            self._playback_slot,
-        )
-        slot_text.setObjectName("MutedText")
-        slot_text.setWordWrap(True)
-
-        slot_layout.addWidget(slot_badge)
-        slot_layout.addWidget(slot_text, 1)
-        root.addWidget(self._playback_slot)
+        # --- Panel de reproducción sincronizado en vivo ---
+        self._playback_panel = PlaybackPanel(self._initial_settings, parent=self)
+        root.addWidget(self._playback_panel)
 
         # --- Etiqueta de sección de bloques ---
         self._section_hint = QLabel(
-            "Bloques de intervalos · Arrastra las tarjetas o usa ↑ / ↓ para reordenar",
+            "Bloques de intervalos · Arrastra las tarjetas o usa ↑ / ↓ para reordenar · ▶ reproduce desde ese bloque",
             self,
         )
         self._section_hint.setObjectName("MutedText")
@@ -179,7 +177,7 @@ class EditorView(QWidget):
 
         empty_desc = QLabel(
             "Crea o selecciona una canción en la vista Canciones para programar "
-            "sus bloques de intervalos.",
+            "sus bloques de intervalos y practicar con el metrónomo.",
             self._empty_card,
         )
         empty_desc.setObjectName("MutedText")
@@ -202,7 +200,7 @@ class EditorView(QWidget):
 
         has_song = song is not None
         self._header_widget.setVisible(has_song)
-        self._playback_slot.setVisible(has_song)
+        self._playback_panel.setVisible(has_song)
         self._section_hint.setVisible(has_song)
         self._block_list.setVisible(has_song)
         self._empty_card.setVisible(not has_song)
@@ -210,21 +208,43 @@ class EditorView(QWidget):
         if song is None:
             self._block_list.clear()
             self._cards_by_id.clear()
+            self._playback_panel.set_idle_song(None)
             return
 
         self._song_title.setText(song.name)
         self._rebuild_block_list()
         self._update_header_stats()
+        self._playback_panel.set_idle_song(song)
+
+    def update_playback(self, snapshot: PlaybackSnapshot) -> None:
+        """Actualiza el panel de reproducción y resalta automáticamente el bloque activo."""
+        self._playback_panel.update_from_snapshot(snapshot, self._song)
+        ev = snapshot.current_event
+        next_block_idx = ev.block_index if ev is not None else None
+        self.set_playing_block(next_block_idx)
 
     def set_playing_block(self, block_index: int | None) -> None:
-        """Resalta visualmente el bloque en reproducción (usado por Commit 11)."""
+        """Resalta visualmente el bloque en reproducción y lo mantiene visible en pantalla."""
+        previous = self._playing_block_index
         self._playing_block_index = block_index
         if self._song is None:
             return
+
         for idx, block in enumerate(self._song.blocks):
             card = self._cards_by_id.get(block.id)
             if card is not None:
                 card.set_playing(block_index is not None and idx == block_index)
+
+        if (
+            block_index is not None
+            and block_index != previous
+            and 0 <= block_index < self._block_list.count()
+        ):
+            item = self._block_list.item(block_index)
+            if item is not None:
+                self._block_list.scrollToItem(
+                    item, QAbstractItemView.ScrollHint.EnsureVisible
+                )
 
     def _rebuild_block_list(self) -> None:
         self._block_list.clear()
@@ -284,6 +304,8 @@ class EditorView(QWidget):
             if card is not None:
                 card.update_range(block_range, index=idx, total_blocks=total)
         self._update_header_stats()
+        if self._playing_block_index is None:
+            self._playback_panel.set_idle_song(self._song)
 
     def _find_block_index(self, block_id: str) -> int | None:
         if self._song is None:
