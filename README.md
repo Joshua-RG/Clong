@@ -1,117 +1,79 @@
 # Clong
 
-**Metrónomo de escritorio programable, minimalista, liviano y de alta precisión para practicar partituras de piano con cambios de tempo y compás en tiempo real.**
+**Metrónomo de escritorio para Windows programable, minimalista, liviano y de alta precisión**, diseñado especialmente para practicar partituras de piano con cambios de tempo y compás en tiempo real.
 
-Diseñado para Windows con Python (`PySide6`, `numpy`, `sounddevice`), **Clong** permite programar la estructura completa de una obra por bloques de intervalos y tocar de principio a fin sin soltar las manos del piano ni sufrir desfases acumulados.
-
----
-
-## Principios de diseño
-
-1. **Precisión musical absoluta (cero drift)**
-   - Nunca se utilizan `time.sleep()` ni timers de la interfaz gráfica para disparar audio.
-   - El motor corre sobre un callback de audio a **44,100 Hz** guiado por un reloj absoluto en muestras (`sample_index`), calculando la posición de cada evento en coma flotante de doble precisión (`float64`) acumulada desde el inicio.
-   - Los cambios de BPM y compás entre bloques ocurren de forma instantánea y exacta al cambiar de compás.
-2. **Expresividad rítmica real para partituras de piano**
-   - Soporte para **compases simples** (`2/4`, `3/4`, `4/4` y extensibles) y **compases compuestos** (`6/8`, `9/8`, `12/8`), indicando de forma explícita si el BPM refiere a la **negra con puntillo** (pulso ternario estándar en piano) o a la **corchea**.
-   - **Jerarquía sonora de 3 niveles:**
-     1. *Downbeat* (Tiempo 1 del compás — acento fuerte).
-     2. *Beat* (Pulsos principales — tono medio).
-     3. *Sub-beat* (Subdivisiones — tono suave).
-   - **Subdivisiones escalables:** comienza con *Pulso base* y *Corcheas*, modelado de forma extensible para añadir tresillos o semicorcheas sin reescribir el motor.
-   - **Conteo previo (`Count-in`):** configurable en compases (`0, 1, 2, 3, 4...`), respetando la métrica y BPM del bloque de inicio y diferenciado visual y sonoramente del compás 1 real.
-   - **3 timbres sintetizados proceduralmente** (sin archivos `.wav` externos): `Madera` (woodblock cálido), `Mecánico` (clic seco de péndulo clásico) y `Digital` (beep limpio con envolvente anti-clic).
-3. **Bajo consumo y minimalismo funcional**
-   - Ventana única en **modo oscuro minimalista** (`PySide6` + QSS personalizado).
-   - Barra lateral izquierda desplegable/colapsable (modo expandido con texto o contraído a iconos) con dos vistas claras: **Canciones** y **Editor y Reproductor**.
-   - Atajos pensados para operar desde el piano (`Espacio` para Play/Pausa, `Esc` para Stop) y reproducción directa desde cualquier bloque de intervalos.
-4. **Arquitectura desacoplada y escalable**
-   - La línea de tiempo musical (`core`) y la síntesis de audio (`audio.synth`) están completamente desacopladas del stream en vivo de `sounddevice` (`audio.engine`). En esta primera versión la reproducción es exclusivamente en vivo, pero el diseño deja el camino directo para renderizar/exportar a WAV o MP3 en el futuro.
-   - Empaquetable en un ejecutable `.exe` portable con `PyInstaller`, resolviendo rutas con `sys.frozen` / `sys.executable` para guardar siempre `clong_data.json` junto al ejecutable y nunca en `_MEIPASS`.
+Construido en Python con `PySide6` (Qt 6), `numpy` y `sounddevice` (PortAudio), y empaquetable en un ejecutable portable (`Clong.exe`) con `PyInstaller`.
 
 ---
 
-## Arquitectura y estructura del proyecto
+## Características principales
 
-```text
-Clong/
-├── main.py                     # Punto de entrada de la aplicación de escritorio
-├── clong.spec                  # Especificación oficial de PyInstaller para Clong.exe
-├── pyproject.toml              # Configuración de pytest (pythonpath y testpaths)
-├── requirements.txt            # Dependencias de ejecución (PySide6, numpy, sounddevice)
-├── requirements-dev.txt        # Dependencias de desarrollo (pytest, pyinstaller)
-├── .gitignore
-├── README.md
-├── assets/
-│   └── clong.ico               # Icono multi-resolución de Windows (16..256 px) para Clong.exe
-├── src/
-│   ├── __init__.py
-│   ├── core/                   # Dominio musical puro (sin dependencias de UI ni audio I/O)
-│   │   ├── __init__.py
-│   │   ├── models.py           # Song, IntervalBlock, AppSettings y cálculos de rangos/duración
-│   │   ├── music.py            # Firmas simples/compuestas, pulso compuesto y subdivisiones escalables
-│   │   ├── timeline.py         # Generador de eventos en muestras (float64) + count-in (cero drift)
-│   │   └── paths.py            # Resolución de rutas para ejecución local y PyInstaller (sys.frozen)
-│   ├── audio/                  # Síntesis DSP y motor de reproducción en tiempo real
-│   │   ├── __init__.py
-│   │   ├── synth.py            # Generación procedural de timbres (Madera, Mecánico, Digital + Count-in)
-│   │   └── engine.py           # Callback sounddevice a 44.1 kHz guiado por sample_index absoluto
-│   ├── storage/                # Persistencia local en JSON
-│   │   ├── __init__.py
-│   │   └── repository.py       # Carga/guardado atómico de clong_data.json (canciones y preferencias)
-│   └── ui/                     # Interfaz gráfica de escritorio construida con PySide6
-│       ├── __init__.py
-│       ├── styles.qss          # Hoja de estilos oscura minimalista (acento ámbar cálido)
-│       ├── icons.py            # Iconos vectoriales QPainter (nítidos en HiDPI, sin PNG/SVG)
-│       ├── main_window.py      # Ventana principal, sidebar colapsable y atajos globales
-│       ├── songs_view.py       # Vista de gestión de canciones (crear, duplicar, renombrar, eliminar)
-│       ├── editor_view.py      # Vista combinada de reproductor en vivo y editor de intervalos
-│       └── widgets/            # Componentes reutilizables
-│           ├── __init__.py
-│           ├── sidebar.py      # Barra lateral izquierda desplegable/colapsable animada
-│           ├── block_card.py   # Tarjeta editable compacta de bloque de intervalos
-│           ├── beat_indicator.py # Indicador visual vectorial de pulsos (QPainter)
-│           └── playback_panel.py # Barra de timbre/volumen/count-in y monitor en vivo
-└── tests/                      # Pruebas unitarias (pytest)
-    ├── test_paths.py           # Resolución de rutas en modo desarrollo y PyInstaller
-    ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
-    ├── test_timeline.py        # Precisión cero drift en piezas largas, cambios de BPM y count-in
-    ├── test_synth.py           # Validación de timbres, envolventes y ausencia de clipping
-    ├── test_engine.py          # Renderizado exacto por muestras, pausa/reanudación y cambio en vivo
-    ├── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
-    ├── test_ui_shell.py        # Pruebas headless de ventana principal, QSS y sidebar persistente
-    ├── test_songs_view.py      # Pruebas headless de gestión CRUD y búsqueda en SongsView
-    ├── test_editor_view.py     # Pruebas headless del editor de bloques, reordenamiento y cálculos
-    └── test_playback_ui.py     # Pruebas headless de reproducción sincronizada y atajos Espacio/Esc
-```
-
-> **Nota sobre la sincronización UI ↔ Audio:** El hilo de audio nunca bloquea ni llama directamente a Qt. El motor mantiene su estado actual (muestra en curso, índice de evento, bloque activo, compás y pulso actual) de forma liviana y thread-safe; la UI consulta ese estado a ~60 Hz mediante un `QTimer` únicamente para pintar indicadores visuales.
+- **Precisión musical absoluta (cero drift):**
+  - El motor de audio corre a **44,100 Hz** guiado por un reloj absoluto de muestras (`sample_index`), calculando cada evento analíticamente en `float64` acumulado desde el inicio (`error <= 0.5 muestras ≈ 0.011 ms`).
+  - Nunca utiliza `time.sleep()` ni timers de interfaz para disparar clics.
+  - Los cambios de BPM y firma de compás entre bloques son instantáneos y exactos al cambiar de compás.
+- **Compases simples y compuestos:**
+  - Presets rápidos (`2/4`, `3/4`, `4/4`, `5/4`, `7/8`, `6/8`, `9/8`, `12/8`) más soporte extensible para cualquier firma válida (`Otro...`, ej. `5/8`, `2/2`, `15/8`).
+  - En compases compuestos (`6/8`, `9/8`, `12/8`, etc.), permite elegir explícitamente si el BPM marca la **Negra con puntillo (`♩.`)** (pulso ternario estándar en piano) o la **Corchea (`♪`)** (ideal para práctica lenta conservando acentos ternarios en tiempos 1, 4, 7, 10).
+- **Jerarquía sonora de 3 niveles y subdivisiones escalables:**
+  - *Downbeat* (Tiempo 1 del compás — acento fuerte), *Beat* (pulsos principales — tono medio) y *Sub-beat* (subdivisiones — tono suave).
+  - Incluye **Pulso** y **Corcheas**, modelados sobre un registro extensible (`SUBDIVISIONS`) para añadir tresillos o semicorcheas sin reescribir el motor.
+- **Conteo previo (`Count-in`):**
+  - Configurable de `0` a `8` compases previos respetando el compás y BPM del bloque de inicio.
+  - Diferenciado tanto **sonoramente** (clic más agudo y seco) como **visualmente** (indicador en color cian y cuenta regresiva `Conteo -2, -1` antes del compás real).
+- **3 timbres sintetizados por código (sin archivos `.wav` externos):**
+  - **Madera** (woodblock cálido con transitorio corto).
+  - **Mecánico** (clic seco tipo metrónomo de péndulo clásico con sutil campana en Tiempo 1).
+  - **Digital** (onda senoidal/triangular limpia con envolvente anti-clic).
+  - Cambiables **en vivo** durante la reproducción sin detener el metrónomo.
+- **Editor visual de partituras y gestión de canciones:**
+  - Interfaz en **modo oscuro minimalista** con acento ámbar cálido y barra lateral izquierda colapsable (expandida con texto o contraída a iconos).
+  - **Canciones:** crear, buscar, abrir (botón o doble clic), renombrar, duplicar y eliminar.
+  - **Bloques de intervalos:** edición en línea en tarjetas compactas, agregar, duplicar, eliminar, reordenar mediante **drag-and-drop** o botones `↑`/`↓`, cálculo automático de rangos acumulados (`Comp. 1–5`, `Comp. 6–10`) y duración total, **reproducción directa desde cualquier bloque (`▶`)** y resaltado con auto-scroll del bloque que está sonando.
+- **Portable y sin dependencias externas:**
+  - Todas las canciones y preferencias se guardan en un archivo local `clong_data.json` con escritura atómica (junto a la raíz del proyecto en desarrollo, o junto a `Clong.exe` en modo ejecutable — nunca dentro de `_MEIPASS`).
 
 ---
 
-## Pipeline de desarrollo en Windows
+## Atajos de teclado y detalles de uso
+
+| Acción | Atajo / Control | Comportamiento |
+| :--- | :--- | :--- |
+| **Reproducir / Pausar / Reanudar** | `Espacio` | Activo en la vista **Editor y Reproductor**. No interfiere cuando estás escribiendo dentro de un campo de texto ni cuando hay un diálogo abierto. |
+| **Detener reproducción** | `Esc` | Detiene y reinicia el cursor al inicio. Si estabas escribiendo en una etiqueta, también libera el foco del texto para que puedas pulsar `Espacio` enseguida. |
+| **Abrir canción rápido** | Doble clic en la tarjeta | Abre la canción directamente en el Editor y Reproductor. |
+| **Practicar un pasaje** | Botón `▶` en cualquier bloque | Inicia desde ese bloque exacto aplicando el `Count-in` con la métrica y BPM de ese bloque. |
+| **Reordenar bloques** | Arrastrar tarjeta (`⋮⋮`) o `↑` / `↓` | Recalcula al instante todos los rangos (`Comp. X–Y`) y guarda en `clong_data.json`. |
+| **Cambiar Timbre / Volumen** | Controles superiores | Se aplican **en vivo** sin detener la reproducción y se guardan automáticamente. |
+| **Editar un bloque mientras suena** | Edición en tarjeta | Detiene automáticamente la reproducción para que la línea de tiempo nunca quede desfasada con lo editado. |
+
+---
+
+## Instalación y ejecución desde GitHub (Windows)
 
 ### Requisitos previos
-- **Windows 10 / 11**
-- **Python 3.10+** disponible en el `PATH` (verificar con `python --version`)
-- **Git** instalado
+- **Windows 10 / 11** (64 bits recomendado).
+- **Python 3.10+** instalado y en el `PATH` (probado con Python 3.12).
+- **Git** instalado.
 
-### 1. Crear y activar el entorno virtual (`venv`)
+### 1. Clonar el repositorio
 
-En PowerShell, desde la raíz del repositorio:
+```powershell
+git clone https://github.com/Joshua-RG/Clong.git
+cd Clong
+```
+
+### 2. Crear y activar el entorno virtual (`venv`)
 
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
-> Si PowerShell restringe la ejecución de scripts locales, puedes habilitarlo solo para tu usuario con:
+> **Nota de PowerShell:** si Windows bloquea la ejecución de `Activate.ps1`, habilítala una sola vez para tu usuario con:
 > `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
-> o ejecutar directamente con `.\venv\Scripts\python.exe` sin activar el script.
 
-### 2. Instalar dependencias
-
-Con el entorno virtual activado:
+### 3. Instalar dependencias
 
 ```powershell
 python -m pip install --upgrade pip
@@ -119,86 +81,150 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt
 ```
 
-### 3. Ejecutar la aplicación en local
+- `requirements.txt` instala únicamente lo necesario para ejecutar Clong (`PySide6`, `numpy`, `sounddevice`).
+- `requirements-dev.txt` añade `pytest` (pruebas) y `pyinstaller` (compilación a `.exe`).
+
+### 4. Ejecutar Clong desde código fuente
 
 ```powershell
 python main.py
 ```
 
-### 4. Ejecutar pruebas unitarias
-
-```powershell
-pytest -v
-```
-
-### 5. Compilar ejecutable `.exe` para Windows (`PyInstaller`)
-
-Con el entorno virtual activado:
+### 5. Compilar el ejecutable portable (`dist/Clong.exe`)
 
 ```powershell
 pyinstaller --noconfirm --clean clong.spec
 ```
 
-El ejecutable resultante se generará en `dist/Clong.exe` (con el icono embebido `assets/clong.ico`, sin ventana de consola y con la DLL de PortAudio incluida). Al ejecutarse, **Clong** detecta `sys.frozen` y utiliza el directorio de `sys.executable` para crear y leer `clong_data.json` junto al `.exe` (nunca dentro del directorio temporal `_MEIPASS`).
+Al terminar, el archivo ejecutable queda en `dist\Clong.exe`. Puedes moverlo a cualquier carpeta o anclarlo a la barra de tareas de Windows; el archivo `clong_data.json` se creará automáticamente en la misma carpeta donde coloques `Clong.exe`.
 
 ---
 
-## Roadmap detallado (commit por commit)
+## Cómo funciona internamente (Arquitectura)
 
-**Progreso actual:** 12 / 12 commits completados (`build: configure PyInstaller packaging for Windows standalone executable`) — **v0.1.0 lista**.
+Clong separa estrictamente la teoría musical, el audio en tiempo real, el almacenamiento y la interfaz gráfica:
 
-El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
+```text
+[ UI PySide6 (src/ui/) ]
+   ├── Edita Song / IntervalBlock ──► [ Storage JSON (src/storage/repository.py) ] ──► clong_data.json
+   ├── Solicita Play / Play bloque ─► [ Core Timeline (src/core/timeline.py) ]
+   │                                       └── Construye eventos exactos en muestras (float64 @ 44.1 kHz)
+   └── Lee PlaybackSnapshot (~60 Hz) ◄── [ Audio Engine (src/audio/engine.py) ]
+                                           ├── Callback PortAudio guiado por sample_index absoluto
+                                           └── Mezcla clics pre-sintetizados de [ Synth DSP (src/audio/synth.py) ]
+```
 
-| # | Estado | Conventional Commit sugerido | Alcance de la entrega |
-| :-: | :-: | :--- | :--- |
-| **1** | ✅ | `docs: initialize repository with README and gitignore` | Creación de `.gitignore` (Python/Windows/PyInstaller/datos locales) y `README.md` con arquitectura, pipeline y roadmap completo. |
-| **2** | ✅ | `chore: setup python project structure, dependencies and path resolver` | Esqueleto de carpetas (`src/`, `tests/`), `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `main.py` inicial, `src/core/paths.py` compatible con `PyInstaller` y pruebas en `tests/test_paths.py`. |
-| **3** | ✅ | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
-| **4** | ✅ | `feat(core): build sample-accurate zero-drift timeline generator with count-in` | Generador `Timeline` basado en `float64` acumulado a 44,100 Hz; eventos con 3 niveles de acentuación (*Downbeat*, *Beat*, *Sub-beat*); `count-in` configurable y generación desde cualquier bloque; pruebas de precisión cero drift en piezas largas en `tests/test_timeline.py`. |
-| **5** | ✅ | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
-| **6** | ✅ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI y pruebas en `tests/test_engine.py`. |
-| **7** | ✅ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
-| **8** | ✅ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss` en ámbar cálido), iconos vectoriales `QPainter`, barra lateral izquierda desplegable/colapsable persistente y navegación entre **Canciones** y **Editor y Reproductor**. |
-| **9** | ✅ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, buscar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando bloques, compases totales, rango de BPM y duración estimada. |
-| **10** | ✅ | `feat(ui): build interval blocks editor with reorder and real-time calculations` | Editor completo de bloques de intervalos en tarjetas compactas de 2 filas: agregar, edición en línea sin pérdida de foco, eliminar, duplicar, reordenar (drag-and-drop y botones `↑`/`↓`), selector de compás extensible (`Otro...`), selector condicional de unidad compuesta (`♩.` vs `♪`), BPM, subdivisión y cálculo en vivo de rangos acumulados y duración total. |
-| **11** | ✅ | `feat(ui): integrate live playback panel, visual beat indicators and keyboard shortcuts` | Panel de reproducción sincronizado (`PlaybackPanel` + `BeatIndicatorWidget`), controles persistentes de timbre/volumen/`count-in` en vivo, indicador visual diferenciado en cian para `count-in`, compás/etiqueta/BPM activos, resaltado y auto-scroll del bloque en curso, botón `▶` por bloque y atajos `Espacio` / `Esc` respetando campos de texto. |
-| **12** | ✅ | `build: configure PyInstaller packaging for Windows standalone executable` | Limpieza final de demos/ejemplos, icono multi-resolución `assets/clong.ico` (16–256 px) + `AppUserModelID` para la barra de tareas de Windows, `clong.spec` con empaquetado de `styles.qss` y PortAudio, y verificación de `dist/Clong.exe`. |
-
----
-
-## Decisiones técnicas registradas
-
-- **Separación de rutas persistentes vs. recursos empaquetados (Commit 2):** `src/core/paths.py` distingue `get_app_dir()` (siempre junto a `sys.executable` en modo `sys.frozen`, donde se guarda `clong_data.json`) de `get_resource_dir()` (apunta a `sys._MEIPASS` en ejecutable `--onefile` para recursos estáticos de solo lectura como `styles.qss`).
-- **Configuración de `pytest` mediante `pyproject.toml` (Commit 2):** Se añade un `pyproject.toml` mínimo con `pythonpath = ["."]` y `testpaths = ["tests"]` para que `pytest -v` funcione directamente desde PowerShell en Windows sin configurar variables de entorno `PYTHONPATH`.
-- **Unidad de BPM en compases compuestos (Commit 3):** En `6/8`, `9/8`, `12/8` el usuario elige explícitamente entre `Negra con puntillo (♩.)` (pulso ternario estándar en piano: `Pulso` marca los grupos ternarios y `Corcheas` divide cada grupo en 3) o `Corchea (♪)` (ideal para estudio lento: marca cada corchea al BPM indicado preservando los acentos ternarios en los tiempos 1, 4, 7, 10).
-- **Subdivisiones extensibles mediante `SubdivisionRegistry` (Commit 3):** Cada subdivisión se registra como un `SubdivisionSpec` desacoplado que construye un `MeasurePattern` inmutable (`MeasureStep` + `AccentLevel`). Añadir tresillos o semicorcheas en el futuro no requerirá reescribir la línea de tiempo ni el motor de audio.
-- **Cálculo analítico de muestras y `count-in` en pulso principal (Commit 4):** En `src/core/timeline.py` cada evento se proyecta desde `block_start_seconds + (m + step/N) * sec_per_measure` en `float64` sin acumular redondeos enteros, manteniendo el error acotado a `<= 0.5` muestras (`~0.011 ms` a 44.1 kHz). El `count-in` utiliza siempre el pulso principal (`SubdivisionId.BEAT`) del bloque de inicio (en cuenta regresiva `-N .. -1`) para ofrecer una entrada limpia antes del compás real.
-- **Bancos de sonido pre-sintetizados y deterministas (Commit 5):** `src/audio/synth.py` pre-genera buffers mono `float32` deterministas (semillas fijas de `np.random.default_rng`) con rampas raised-cosine anti-clic en inicio/fin y sin archivos `.wav`. Esto evita cálculos trigonométricos o asignaciones de memoria dentro del callback de audio en tiempo real y permite cambiar de timbre instantáneamente sin glitches.
-- **Cierre de stream fuera del lock y `blocksize=512` (Commit 6):** En `src/audio/engine.py`, `stream.stop()` y `stream.close()` se ejecutan siempre fuera de `self._lock` para eliminar cualquier posibilidad de deadlock con el hilo de PortAudio. El tamaño de bloque por defecto (`512` muestras ≈ `11.6 ms` a 44.1 kHz) ofrece respuesta ágil sin xruns en Windows, y en `pause()` se libera el dispositivo conservando exactamente `sample_index` para reanudar sin drift.
-- **Escritura atómica y recuperación segura en JSON (Commit 7):** `src/storage/repository.py` guarda `clong_data.json` en UTF-8 legible (`ensure_ascii=False`) mediante archivo temporal + `os.fsync` + `os.replace` para evitar corrupción ante cierres inesperados, e incluye `load_safe()` que respalda automáticamente un archivo dañado (`clong_data.corrupt.<timestamp>.json`) antes de restaurar valores por defecto.
-- **Identidad visual oscura minimalista e iconos vectoriales (Commit 8):** Tema oscuro carbón (`#0F1115` / `#14171D` / `#171B23`) con acento **ámbar/dorado cálido** (`#E5A93B`) diseñado para estudio con poca luz, e iconos dibujados por código con `QPainter` a 2x HiDPI (`src/ui/icons.py`) para evitar archivos gráficos externos. Los bloques del editor usarán tarjetas compactas en lista vertical.
-- **Edición en línea y recálculo in-place de bloques (Commit 10):** Cada `BlockCard` permite editar etiqueta, compases, compás (presets + diálogo validado `Otro...`), unidad compuesta (visible solo en `6/8`, `9/8`, `12/8`, etc.), BPM y subdivisión directamente en la tarjeta; al cambiar un valor se actualizan los rangos (`Comp. 1–5`, `Comp. 6–10`) y la duración total *in-place* sin reconstruir widgets ni perder foco, y el drag-and-drop (`BlockListWidget`) reconstruye limpiamente las tarjetas a partir del nuevo orden de `block_id`.
-- **Sincronización visual sin carga en reposo y atajos inteligentes (Commit 11):** El `QTimer` de 16 ms (~60 Hz) solo corre durante la reproducción activa (0% CPU en reposo) y únicamente pinta `PlaybackSnapshot` sin intervenir nunca en el reloj de audio. Los atajos `Espacio` (Play/Pausa) y `Esc` (Stop) se filtran en `MainWindow.eventFilter` respetando diálogos modales y la escritura dentro de `QLineEdit`; cambiar timbre o volumen actúa en vivo, mientras que editar un bloque detiene la reproducción para mantener la línea de tiempo consistente.
-- **Icono nativo en barra de tareas y empaquetado liviano con `PyInstaller` (Commit 12):** Se registra `SetCurrentProcessExplicitAppUserModelID("Clong.Metronome.App.1")` antes de instanciar `QApplication` y se asigna un icono multi-resolución (`16..256 px`, idéntico al `assets/clong.ico` embebido en `Clong.exe`) tanto en `QApplication` como en `MainWindow`. El archivo `clong.spec` excluye módulos Qt no utilizados, incluye `styles.qss` y solo la DLL de PortAudio de la arquitectura actual, y desactiva UPX para evitar falsos positivos de antivirus.
+**Puntos clave de diseño a recordar si modificas el código:**
+1. **El hilo de audio nunca toca Qt ni hace asignaciones pesadas:** `MetronomeEngine` mezcla buffers `float32` ya pre-sintetizados (`SoundBank`) usando un `threading.Lock` mínimo. Para evitar deadlocks con PortAudio, `stream.stop()` y `stream.close()` se ejecutan siempre **fuera** de `self._lock`.
+2. **La UI solo consulta (`polling`) cuando está reproduciendo:** un `QTimer` de `16 ms` (~60 Hz) en `MainWindow` pide `engine.snapshot()` para pintar pulsos, compás actual y resaltar el bloque activo. Al detenerse la reproducción, el timer se apaga (`0% CPU` en reposo).
+3. **Rutas portables con `PyInstaller`:** `src/core/paths.py` distingue `get_app_dir()` (carpeta junto a `Clong.exe` para escribir `clong_data.json`) de `get_resource_dir()` (carpeta `_MEIPASS` de solo lectura donde `PyInstaller` extrae `src/ui/styles.qss`).
+4. **Icono nativo en la barra de tareas de Windows:** `main.py` llama a `SetCurrentProcessExplicitAppUserModelID("Clong.Metronome.App.1")` antes de crear `QApplication`, asigna el icono multi-resolución en `QApplication` y `MainWindow`, y `clong.spec` embebe `assets/clong.ico` dentro del `.exe`.
 
 ---
 
-## Flujo de trabajo con Git
+## Estructura del proyecto y qué hace cada archivo
 
-Este proyecto sigue un flujo de **desarrollo incremental con control manual de Git**:
+### Raíz del repositorio
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `main.py` | Punto de entrada: registra el `AppUserModelID` en Windows, inicializa `QApplication`, aplica `styles.qss` e icono, y lanza `MainWindow`. Acepta `--info` para imprimir diagnóstico de rutas. |
+| `clong.spec` | Especificación de `PyInstaller` para generar `dist/Clong.exe` (`--onefile`, sin consola, con `assets/clong.ico`, `styles.qss`, DLL de PortAudio y exclusión de módulos Qt no usados). |
+| `pyproject.toml` | Configuración de `pytest` (`pythonpath = ["."]`, `testpaths = ["tests"]`). |
+| `requirements.txt` | Dependencias de ejecución: `PySide6`, `numpy`, `sounddevice`. |
+| `requirements-dev.txt` | Dependencias de desarrollo: `pytest`, `pyinstaller`. |
+| `assets/clong.ico` | Icono multi-resolución de Windows (`16, 24, 32, 48, 64, 128, 256 px`) embebido en `Clong.exe`. |
 
-1. Cada fase corresponde a una entrega pequeña y revisable del roadmap.
-2. Al finalizar una fase, se explican los archivos creados/modificados y se entregan los comandos exactos para probar el avance en local.
-3. Los comandos `git status`, `git add`, `git commit` (siguiendo **Conventional Commits**) y `git push` los ejecuta manualmente el desarrollador tras validar cada cambio.
+### `src/core/` — Dominio musical puro (sin UI ni hardware de audio)
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `src/core/paths.py` | Detecta modo desarrollo vs. `sys.frozen` (`PyInstaller`). Expone `get_app_dir()`, `get_data_file_path()` (`clong_data.json`) y `get_resource_path()` (`styles.qss`). |
+| `src/core/music.py` | Define `AccentLevel` (3 niveles), `TimeSignature` (simples/compuestos y cálculo exacto de duración), `CompoundBpmUnit` (`♩.` vs. `♪`), `MeasurePattern`, `MeasureStep` y el registro extensible `SUBDIVISIONS` (`Pulso`, `Corcheas`). |
+| `src/core/models.py` | Modelos `Timbre`, `IntervalBlock`, `BlockRange`, `Song`, `AppSettings`, cálculo en tiempo real de rangos acumulados (`Comp. 1–5`) y duración (`format_duration`), clonado/duplicado y serialización `to_dict`/`from_dict`. |
+| `src/core/timeline.py` | Generador `build_timeline()` que proyecta bloques y `count-in` a `TimelineEvent` en `float64` a 44,100 Hz sin drift, con búsquedas `O(log N)` (`event_at_or_before`, `events_in_range`). |
+
+### `src/audio/` — Síntesis DSP y motor de reproducción en tiempo real
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `src/audio/synth.py` | Síntesis procedural determinista con `numpy` de `Madera`, `Mecánico` y `Digital` en 3 niveles de acento + variación de `count-in`, con rampas anti-clic *raised-cosine*. Expone `SoundBank`, `build_sound_bank()` y `build_all_sound_banks()`. |
+| `src/audio/engine.py` | `MetronomeEngine`: abre `sounddevice.OutputStream` (`blocksize=512`, 44.1 kHz, mono `float32`), mezcla voces activas entre buffers (`render_frames`), gestiona `Play / Pausa / Reanudar / Stop`, cambios en vivo de timbre/volumen y `PlaybackSnapshot` thread-safe. |
+
+### `src/storage/` — Persistencia local
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `src/storage/repository.py` | `JsonRepository` y `AppData`: lee y guarda `clong_data.json` en UTF-8 con escritura atómica (`tempfile` + `os.fsync` + `os.replace`). `load_safe()` respalda automáticamente archivos corruptos (`clong_data.corrupt.<fecha>.json`) en lugar de fallar. |
+
+### `src/ui/` — Interfaz gráfica (`PySide6`)
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `src/ui/styles.qss` | Hoja de estilos oscura minimalista (superficies carbón `#0F1115`/`#14171D`/`#171B23`, acento ámbar `#E5A93B`, estado `count-in` en cian `#4FB3C8` y diálogos oscuros). |
+| `src/ui/icons.py` | Dibuja todos los iconos vectoriales con `QPainter` a 2x HiDPI (sin PNG/SVG externos) y contiene `export_app_ico()` para regenerar `assets/clong.ico`. |
+| `src/ui/main_window.py` | Ventana principal (`MainWindow`): coordina `JsonRepository`, `MetronomeEngine`, `CollapsibleSidebar`, `SongsView`, `EditorView`, el `QTimer` de sincronización a 60 Hz y el `eventFilter` de los atajos `Espacio` y `Esc`. |
+| `src/ui/songs_view.py` | Vista **Canciones** (`SongsView`, `SongCard`, diálogo oscuro de nombre): búsqueda instantánea, creación, apertura, renombrado, duplicación y eliminación con confirmación. |
+| `src/ui/editor_view.py` | Vista **Editor y Reproductor** (`EditorView`, `BlockListWidget`): cabecera de métricas de la canción, panel de reproducción, lista con drag-and-drop (`InternalMove`) y resaltado/auto-scroll del bloque activo. |
+| `src/ui/widgets/sidebar.py` | `CollapsibleSidebar`: barra lateral animada (`150 ms`) entre modo expandido (`224 px`) y contraído (`64 px`), con estado persistido en `clong_data.json`. |
+| `src/ui/widgets/block_card.py` | `BlockCard`: tarjeta compacta editable de 2 filas (rango acumulado, etiqueta, compases, compás con diálogo `Otro...`, unidad compuesta condicional, BPM, subdivisión y botones `▶`, `↑`, `↓`, duplicar y eliminar) con recálculo *in-place*. |
+| `src/ui/widgets/playback_panel.py` | `PlaybackPanel`: barra de timbre, volumen y `count-in`, botones de transporte, indicador de pulsos, lectura en vivo de compás/bloque/BPM y barra de progreso. |
+| `src/ui/widgets/beat_indicator.py` | `BeatIndicatorWidget`: componente `QPainter` que dibuja los pulsos del compás activo (`1..N`) con halo dorado en Tiempo 1, tono cian en `count-in` y feedback de subdivisiones. |
+
+### `tests/` — Suite de pruebas unitarias (`68 tests` con `pytest`)
+| Archivo | Qué valida |
+| :--- | :--- |
+| `tests/test_paths.py` | Resolución de rutas en modo fuente, `PyInstaller --onefile` (`_MEIPASS`) y `--onedir`. |
+| `tests/test_music.py` | Firmas simples/compuestas, equivalencia `♩.` vs `♪`, acentos, extensibilidad de `SUBDIVISIONS` y cálculos de `Song`/`BlockRange`. |
+| `tests/test_timeline.py` | Precisión `<= 0.5` muestras sin drift tras 1,000 compases con BPMs no divisibles, cambios inmediatos de tempo y `count-in`. |
+| `tests/test_synth.py` | Integridad `float32`, ausencia de clipping y clics en extremos, jerarquía de volumen, distinción de `count-in` y determinismo. |
+| `tests/test_engine.py` | Renderizado exacto cruzando fronteras de buffer, `CallbackStop`, pausa/reanudación, `snapshot()` y cambios en vivo (sin hardware). |
+| `tests/test_repository.py` | Carga inicial, round-trip UTF-8 atómico sin `.tmp` residuales, CRUD y respaldo ante JSON corrupto. |
+| `tests/test_ui_shell.py` | Carga de `styles.qss`, validez de `assets/clong.ico`, navegación y persistencia del estado colapsado de la barra lateral. |
+| `tests/test_songs_view.py` | Flujo CRUD completo, filtro de búsqueda y persistencia en `SongsView`. |
+| `tests/test_editor_view.py` | Edición en línea, visibilidad condicional de unidad compuesta, duplicado, reordenamiento y protección del último bloque. |
+| `tests/test_playback_ui.py` | Sincronización de `PlaybackPanel`, resaltado de bloques, persistencia de preferencias y atajos `Espacio` / `Esc` respetando `QLineEdit`. |
 
 ---
 
-## Roadmap futuro (v2+)
+## ¿Dónde tocar si quieres extender o modificar algo?
 
-Gracias al desacoplamiento entre `src/core/`, `src/audio/synth.py` y `src/audio/engine.py`, futuras versiones podrán incorporar sin reescribir la base:
+- **Añadir nuevas subdivisiones (ej. tresillos o semicorcheas):** registra un nuevo `SubdivisionSpec` en `SUBDIVISIONS` dentro de `src/core/music.py`. Aparecerá automáticamente en el selector de cada `BlockCard` y funcionará en `Timeline` y `MetronomeEngine` sin tocar nada más.
+- **Afinar o añadir un timbre:** ajusta las frecuencias/envolventes en `src/audio/synth.py` (para un timbre nuevo, añádelo al enum `Timbre` en `src/core/models.py` y a `build_sound_bank()` en `src/audio/synth.py`).
+- **Cambiar colores, fuentes o tamaños visuales:** edita `src/ui/styles.qss` (y los colores de `QPainter` en `src/ui/widgets/beat_indicator.py` o `src/ui/icons.py`).
+- **Cambiar el diseño del icono:** modifica `_draw_app_mark()` en `src/ui/icons.py` y regenera `assets/clong.ico` con el comando de la sección siguiente antes de recompilar `Clong.exe`.
+- **Implementar exportación offline a WAV/MP3 (v2):** reutiliza directamente `build_timeline()`, `build_sound_bank()` y un bucle sobre `MetronomeEngine.render_frames()` (o un renderizador dedicado sobre `Timeline.events`) sin tocar la interfaz de reproducción en vivo.
 
-- **Exportación offline a WAV y MP3:** renderizar la `Timeline` directamente a un buffer de audio usando los mismos sintetizadores.
-- **Nuevas subdivisiones:** tresillos, semicorcheas, dosillos en compases compuestos y patrones personalizados.
-- **Cambios progresivos de tempo:** soporte para *ritardando* y *accelerando* interpolados muestra a muestra.
-- **Utilidades de práctica:** *loop* (bucle) de un bloque o rango de compases, *Tap Tempo* e importación/exportación de canciones individuales (`.clong.json`).
-- **Perfiles de sonido adicionales:** nuevos timbres sintetizados o carga opcional de muestras personalizadas.
+---
+
+## Comandos útiles de mantenimiento
+
+*(Ejecutar desde la raíz del proyecto en PowerShell con `.\venv\Scripts\Activate.ps1` activado)*
+
+```powershell
+# Ejecutar la aplicación en modo desarrollo
+python main.py
+
+# Verificar rutas detectadas (carpeta de app, assets y clong_data.json)
+python main.py --info
+
+# Correr toda la suite de pruebas (68 tests)
+pytest -v
+
+# Correr un solo archivo de pruebas (ejemplo: precisión del timeline)
+pytest tests/test_timeline.py -v
+
+# Regenerar assets/clong.ico si modificas el dibujo en src/ui/icons.py
+python -c "from pathlib import Path; from PySide6.QtWidgets import QApplication; from src.ui.icons import export_app_ico; app = QApplication([]); export_app_ico(Path('assets/clong.ico'))"
+
+# Recompilar el ejecutable portable dist\Clong.exe tras cualquier cambio
+pyinstaller --noconfirm --clean clong.spec
+
+# Probar el ejecutable recién compilado
+.\dist\Clong.exe
+```
+
+---
+
+## Ideas para futuras versiones (v2+)
+
+- Exportación offline a **WAV / MP3** aprovechando el desacoplamiento `Timeline` + `SoundBank`.
+- Nuevas subdivisiones registradas en `SUBDIVISIONS`: **tresillos**, **semicorcheas** y patrones personalizados.
+- Cambios graduales de tempo (**ritardando / accelerando**) interpolados muestra a muestra.
+- **Bucle (loop)** de un bloque o rango de compases y **Tap Tempo**.
+- Importación/exportación de partituras individuales (`.clong.json`).
