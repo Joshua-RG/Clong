@@ -69,6 +69,7 @@ Clong/
     ├── test_music.py           # Compases simples/compuestos, subdivisiones y cálculos
     ├── test_timeline.py        # Precisión cero drift en piezas largas, cambios de BPM y count-in
     ├── test_synth.py           # Validación de timbres, envolventes y ausencia de clipping
+    ├── test_engine.py          # Renderizado exacto por muestras, pausa/reanudación y cambio en vivo
     └── test_repository.py      # Persistencia, serialización y recuperación de clong_data.json
 ```
 
@@ -132,7 +133,7 @@ El ejecutable resultante se generará en `dist/Clong.exe`. Al ejecutarse, **Clon
 
 ## Roadmap detallado (commit por commit)
 
-**Progreso actual:** 5 / 12 commits completados (`feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres`).
+**Progreso actual:** 6 / 12 commits completados (`feat(audio): implement real-time sounddevice playback engine`).
 
 El proyecto se construye de manera incremental en fases pequeñas, verificables y probables localmente antes de avanzar a la siguiente:
 
@@ -143,7 +144,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 | **3** | ✅ | `feat(core): implement musical models, time signatures and extensible subdivisions` | Modelos `Song`, `IntervalBlock` y `AppSettings`; soporte de compases simples y compuestos (`6/8`, `9/8`, `12/8` con modo de BPM en negra con puntillo o corchea); subdivisiones extensibles (`Pulso`, `Corcheas`); cálculo automático de rangos (`Comp. 1–5`) y duración total; pruebas en `tests/test_music.py`. |
 | **4** | ✅ | `feat(core): build sample-accurate zero-drift timeline generator with count-in` | Generador `Timeline` basado en `float64` acumulado a 44,100 Hz; eventos con 3 niveles de acentuación (*Downbeat*, *Beat*, *Sub-beat*); `count-in` configurable y generación desde cualquier bloque; pruebas de precisión cero drift en piezas largas en `tests/test_timeline.py`. |
 | **5** | ✅ | `feat(audio): add procedural DSP synthesizer for wood, mechanical and digital timbres` | Síntesis procedural con `numpy` de los timbres `Madera`, `Mecánico` y `Digital` en 3 niveles jerárquicos + timbre diferenciado de `count-in`, con envolventes limpias anti-clic y pruebas en `tests/test_synth.py`. |
-| **6** | ⬜ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI y script de prueba auditiva por consola. |
+| **6** | ✅ | `feat(audio): implement real-time sounddevice playback engine` | Motor en tiempo real con `sounddevice.OutputStream` guiado por `sample_index` absoluto, mezcla sin asignaciones innecesarias, volumen, `Play / Pausa / Stop`, reproducción desde un bloque específico, estado thread-safe para la UI, pruebas en `tests/test_engine.py` y demo auditiva por consola. |
 | **7** | ⬜ | `feat(storage): add local JSON persistence for songs and preferences` | Persistencia local atómica en `clong_data.json` para canciones, intervalos y preferencias de usuario (timbre, volumen, count-in) con pruebas en `tests/test_repository.py`. |
 | **8** | ⬜ | `feat(ui): create dark minimalist main window with collapsible sidebar` | Ventana principal en `PySide6` con tema oscuro minimalista (`styles.qss`), barra lateral izquierda desplegable/colapsable (expandida con texto / contraída a iconos) y navegación entre las vistas **Canciones** y **Editor y Reproductor**. |
 | **9** | ⬜ | `feat(ui): build songs management view` | Vista de **Canciones** conectada a `storage`: listar, crear, abrir, renombrar, duplicar y eliminar canciones, mostrando compases totales y duración estimada. |
@@ -161,6 +162,7 @@ El proyecto se construye de manera incremental en fases pequeñas, verificables 
 - **Subdivisiones extensibles mediante `SubdivisionRegistry` (Commit 3):** Cada subdivisión se registra como un `SubdivisionSpec` desacoplado que construye un `MeasurePattern` inmutable (`MeasureStep` + `AccentLevel`). Añadir tresillos o semicorcheas en el futuro no requerirá reescribir la línea de tiempo ni el motor de audio.
 - **Cálculo analítico de muestras y `count-in` en pulso principal (Commit 4):** En `src/core/timeline.py` cada evento se proyecta desde `block_start_seconds + (m + step/N) * sec_per_measure` en `float64` sin acumular redondeos enteros, manteniendo el error acotado a `<= 0.5` muestras (`~0.011 ms` a 44.1 kHz). El `count-in` utiliza siempre el pulso principal (`SubdivisionId.BEAT`) del bloque de inicio (en cuenta regresiva `-N .. -1`) para ofrecer una entrada limpia antes del compás real.
 - **Bancos de sonido pre-sintetizados y deterministas (Commit 5):** `src/audio/synth.py` pre-genera buffers mono `float32` deterministas (semillas fijas de `np.random.default_rng`) con rampas raised-cosine anti-clic en inicio/fin y sin archivos `.wav`. Esto evita cálculos trigonométricos o asignaciones de memoria dentro del callback de audio en tiempo real y permite cambiar de timbre instantáneamente sin glitches.
+- **Cierre de stream fuera del lock y `blocksize=512` (Commit 6):** En `src/audio/engine.py`, `stream.stop()` y `stream.close()` se ejecutan siempre fuera de `self._lock` para eliminar cualquier posibilidad de deadlock con el hilo de PortAudio. El tamaño de bloque por defecto (`512` muestras ≈ `11.6 ms` a 44.1 kHz) ofrece respuesta ágil sin xruns en Windows, y en `pause()` se libera el dispositivo conservando exactamente `sample_index` para reanudar sin drift.
 
 ---
 
