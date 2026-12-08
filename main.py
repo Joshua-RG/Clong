@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import sys
 
 from src import __app_name__, __version__
@@ -11,6 +12,20 @@ from src.core.paths import (
     get_resource_dir,
     is_frozen,
 )
+
+WINDOWS_APP_USER_MODEL_ID = "Clong.Metronome.App.1"
+
+
+def _set_windows_app_id() -> None:
+    """Asigna AppUserModelID explícito en Windows para mostrar el icono propio en la barra de tareas."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            WINDOWS_APP_USER_MODEL_ID
+        )
+    except Exception:
+        pass
 
 
 def _print_runtime_info() -> None:
@@ -28,13 +43,17 @@ def main(argv: list[str] | None = None) -> int:
         _print_runtime_info()
         return 0
 
+    _set_windows_app_id()
+
     from PySide6.QtWidgets import QApplication
 
+    from src.ui.icons import make_app_icon
     from src.ui.main_window import MainWindow, load_stylesheet
 
     app = QApplication(sys.argv)
     app.setApplicationName(__app_name__)
     app.setApplicationVersion(__version__)
+    app.setWindowIcon(make_app_icon())
     app.setStyleSheet(load_stylesheet())
 
     window = MainWindow()

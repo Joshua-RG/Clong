@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from pathlib import Path
+import struct
+
+from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+
+APP_ICON_SIZES: tuple[int, ...] = (16, 24, 32, 48, 64, 128, 256)
 
 
 def _render_icon(size: int, draw_fn) -> QIcon:
@@ -23,35 +28,105 @@ def _render_icon(size: int, draw_fn) -> QIcon:
     return QIcon(px)
 
 
+def _draw_app_mark(p: QPainter, s: float) -> None:
+    """Dibuja el emblema minimalista de Clong escalable a cualquier resolución."""
+    margin = max(1.0, s * 0.045)
+    border_w = max(1.2, s * 0.045)
+    stroke_w = max(1.6, s * 0.068)
+    pendulum_w = max(1.8, s * 0.075)
+
+    # Fondo redondeado carbón con borde ámbar sutil.
+    p.setPen(QPen(QColor("#383226"), border_w))
+    p.setBrush(QColor("#14171D"))
+    p.drawRoundedRect(
+        QRectF(margin, margin, s - 2.0 * margin, s - 2.0 * margin),
+        s * 0.22,
+        s * 0.22,
+    )
+
+    # Silueta piramidal del metrónomo en ámbar cálido.
+    body = QPainterPath()
+    body.moveTo(s * 0.50, s * 0.17)
+    body.lineTo(s * 0.77, s * 0.81)
+    body.lineTo(s * 0.23, s * 0.81)
+    body.closeSubpath()
+
+    p.setPen(
+        QPen(
+            QColor("#E5A93B"),
+            stroke_w,
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+            Qt.PenJoinStyle.RoundJoin,
+        )
+    )
+    p.setBrush(QColor(229, 169, 59, 36))
+    p.drawPath(body)
+
+    # Péndulo inclinado con pesa dorada brillante.
+    p.setPen(
+        QPen(
+            QColor("#F5C156"),
+            pendulum_w,
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+        )
+    )
+    p.drawLine(QPointF(s * 0.50, s * 0.76), QPointF(s * 0.67, s * 0.27))
+
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#FFD479"))
+    p.drawEllipse(QPointF(s * 0.61, s * 0.44), s * 0.082, s * 0.082)
+
+
+def _render_app_pixmap(size: int) -> QPixmap:
+    px = QPixmap(size, size)
+    px.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(px)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    try:
+        _draw_app_mark(painter, float(size))
+    finally:
+        painter.end()
+    return px
+
+
 def make_app_icon() -> QIcon:
-    """Icono de la aplicación: metrónomo minimalista en ámbar cálido sobre fondo oscuro."""
+    """Icono multi-resolución de Clong para barra de título, barra de tareas y Alt+Tab."""
+    icon = QIcon()
+    for size in APP_ICON_SIZES:
+        icon.addPixmap(_render_app_pixmap(size))
+    return icon
 
-    def draw(p: QPainter, s: float) -> None:
-        # Fondo redondeado oscuro con borde sutil.
-        p.setPen(QPen(QColor("#2E3545"), 1.5))
-        p.setBrush(QColor("#14171D"))
-        p.drawRoundedRect(QRectF(1.5, 1.5, s - 3.0, s - 3.0), s * 0.22, s * 0.22)
 
-        # Silueta piramidal del metrónomo.
-        body = QPainterPath()
-        body.moveTo(s * 0.50, s * 0.18)
-        body.lineTo(s * 0.74, s * 0.80)
-        body.lineTo(s * 0.26, s * 0.80)
-        body.closeSubpath()
+def export_app_ico(output_path: Path) -> Path:
+    """Exporta un archivo Windows `.ico` multi-resolución (16..256 px) usando PNG embebido."""
+    png_frames: list[tuple[int, bytes]] = []
+    for size in APP_ICON_SIZES:
+        pixmap = _render_app_pixmap(size)
+        buf = QBuffer()
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        pixmap.save(buf, "PNG")
+        png_frames.append((size, bytes(buf.data())))
+        buf.close()
 
-        p.setPen(QPen(QColor("#E5A93B"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.setBrush(QColor(229, 169, 59, 28))
-        p.drawPath(body)
+    count = len(png_frames)
+    header = struct.pack("<HHH", 0, 1, count)
+    entries = bytearray()
+    offset = 6 + count * 16
 
-        # Péndulo inclinado con pesa en ámbar brillante.
-        p.setPen(QPen(QColor("#F2BE5C"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawLine(QPointF(s * 0.50, s * 0.76), QPointF(s * 0.65, s * 0.30))
+    for size, data in png_frames:
+        dim = 0 if size >= 256 else size
+        entries.extend(struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset))
+        offset += len(data)
 
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#FFD075"))
-        p.drawEllipse(QPointF(s * 0.60, s * 0.45), s * 0.065, s * 0.065)
-
-    return _render_icon(32, draw)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("wb") as fh:
+        fh.write(header)
+        fh.write(entries)
+        for _size, data in png_frames:
+            fh.write(data)
+    return output_path
 
 
 def make_sidebar_toggle_icon(collapsed: bool, color: str = "#9AA3B5") -> QIcon:

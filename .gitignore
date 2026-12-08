@@ -31,10 +31,10 @@ wheels/
 .installed.cfg
 *.egg
 *.manifest
-# Ignorar archivos .spec generados temporalmente por PyInstaller.
-# Si en la fase de empaquetado se versiona un spec oficial,
-# se añadirá una excepción explícita aquí (!clong.spec).
+# Ignorar archivos .spec generados temporalmente por PyInstaller,
+# excepto la especificación oficial versionada del ejecutable.
 *.spec
+!clong.spec
 
 # Pruebas, cobertura y linters 
 .pytest_cache/

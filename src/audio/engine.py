@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import threading
-import time
 from typing import Any, Callable
 
 import numpy as np
@@ -378,100 +377,3 @@ class MetronomeEngine:
                 stream.stop()
             finally:
                 stream.close()
-
-
-def _run_console_demo() -> int:
-    """Prueba auditiva rápida por consola para validar los timbres y cambios de compás."""
-    import argparse
-
-    from src.core.models import IntervalBlock
-    from src.core.music import CompoundBpmUnit, SubdivisionId, TimeSignature
-
-    parser = argparse.ArgumentParser(
-        description="Prueba auditiva en vivo del motor de audio de Clong."
-    )
-    parser.add_argument(
-        "--timbre",
-        choices=["wood", "mechanical", "digital", "all"],
-        default="wood",
-        help="Timbre a reproducir (wood, mechanical, digital o all).",
-    )
-    parser.add_argument(
-        "--volume",
-        type=float,
-        default=0.8,
-        help="Volumen maestro entre 0.0 y 1.0 (por defecto 0.8).",
-    )
-    parser.add_argument(
-        "--count-in",
-        type=int,
-        default=1,
-        help="Compases de count-in previos (por defecto 1).",
-    )
-    args = parser.parse_args()
-
-    demo_song = Song(
-        name="Demo Clong",
-        blocks=[
-            IntervalBlock(
-                label="Intro 4/4",
-                measures=2,
-                time_signature=TimeSignature(4, 4),
-                bpm=110.0,
-                subdivision=SubdivisionId.BEAT.value,
-            ),
-            IntervalBlock(
-                label="Vals 3/4 (Corcheas)",
-                measures=2,
-                time_signature=TimeSignature(3, 4),
-                bpm=132.0,
-                subdivision=SubdivisionId.EIGHTH.value,
-            ),
-            IntervalBlock(
-                label="Barcarola 6/8",
-                measures=2,
-                time_signature=TimeSignature(6, 8),
-                bpm=72.0,
-                subdivision=SubdivisionId.EIGHTH.value,
-                compound_bpm_unit=CompoundBpmUnit.DOTTED_QUARTER,
-            ),
-        ],
-    )
-
-    timbres = list(Timbre) if args.timbre == "all" else [Timbre(args.timbre)]
-
-    with MetronomeEngine(volume=args.volume) as engine:
-        for timbre in timbres:
-            engine.set_timbre(timbre)
-            print(f"\n▶ Reproduciendo demo con timbre: {timbre.display_name} ({timbre.value})")
-            engine.play(demo_song, count_in_measures=args.count_in)
-
-            last_key: tuple[int, int, int, bool] | None = None
-            try:
-                while True:
-                    snap = engine.snapshot()
-                    ev = snap.current_event
-                    if ev is not None:
-                        key = (ev.block_index, ev.measure_number, ev.beat_number, ev.is_count_in)
-                        if key != last_key:
-                            phase = "COUNT-IN" if ev.is_count_in else f"Comp. {ev.measure_number}"
-                            print(
-                                f"  [{ev.block_label}] {phase} | "
-                                f"Pulso {ev.beat_number}/{ev.beats_per_measure} | "
-                                f"{ev.time_signature} @ {ev.bpm:g} BPM"
-                            )
-                            last_key = key
-                    if snap.state == PlaybackState.STOPPED:
-                        break
-                    time.sleep(0.015)
-            except KeyboardInterrupt:
-                engine.stop()
-                print("\n⏹ Detenido por el usuario.")
-                return 0
-
-    print("\n✔ Demo finalizada.")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(_run_console_demo())

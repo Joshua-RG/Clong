@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.core.models import IntervalBlock, Song
-from src.core.music import CompoundBpmUnit, SubdivisionId, TimeSignature
+from src.core.music import SubdivisionId, TimeSignature
 from src.ui.icons import (
     make_duplicate_icon,
     make_edit_icon,
@@ -41,44 +41,6 @@ def create_default_song(name: str) -> Song:
                 bpm=120.0,
                 subdivision=SubdivisionId.BEAT.value,
             )
-        ],
-    )
-
-
-def create_example_song() -> Song:
-    """Crea una partitura de ejemplo con cambios de tempo, compás simple y compuesto."""
-    return Song(
-        name="Estudio de ejemplo (Piano)",
-        blocks=[
-            IntervalBlock(
-                label="Intro",
-                measures=4,
-                time_signature=TimeSignature(4, 4),
-                bpm=96.0,
-                subdivision=SubdivisionId.BEAT.value,
-            ),
-            IntervalBlock(
-                label="Tema A",
-                measures=8,
-                time_signature=TimeSignature(3, 4),
-                bpm=120.0,
-                subdivision=SubdivisionId.EIGHTH.value,
-            ),
-            IntervalBlock(
-                label="Puente 6/8",
-                measures=4,
-                time_signature=TimeSignature(6, 8),
-                bpm=66.0,
-                subdivision=SubdivisionId.EIGHTH.value,
-                compound_bpm_unit=CompoundBpmUnit.DOTTED_QUARTER,
-            ),
-            IntervalBlock(
-                label="Coda",
-                measures=4,
-                time_signature=TimeSignature(4, 4),
-                bpm=84.0,
-                subdivision=SubdivisionId.BEAT.value,
-            ),
         ],
     )
 
@@ -442,17 +404,12 @@ class SongsView(QWidget):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         desc = QLabel(
-            "Crea tu primera canción para programar compases, cambios de BPM y subdivisiones,\n"
-            "o carga una partitura de ejemplo para explorar Clong de inmediato.",
+            "Crea tu primera canción para programar compases, cambios de BPM y subdivisiones.",
             card,
         )
         desc.setObjectName("MutedText")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setWordWrap(True)
-
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(10)
-        btn_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         create_btn = QPushButton(" Crear primera canción", card)
         create_btn.setProperty("variant", "primary")
@@ -461,17 +418,10 @@ class SongsView(QWidget):
         create_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         create_btn.clicked.connect(self._prompt_create_song)
 
-        example_btn = QPushButton("Cargar obra de ejemplo", card)
-        example_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        example_btn.clicked.connect(self._create_example)
-
-        btn_row.addWidget(create_btn)
-        btn_row.addWidget(example_btn)
-
         layout.addWidget(title)
         layout.addWidget(desc)
         layout.addSpacing(6)
-        layout.addLayout(btn_row)
+        layout.addWidget(create_btn, alignment=Qt.AlignmentFlag.AlignCenter)
         return card
 
     def _find_song(self, song_id: str) -> Song | None:
@@ -489,9 +439,6 @@ class SongsView(QWidget):
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.song_created.emit(create_default_song(dialog.song_name))
-
-    def _create_example(self) -> None:
-        self.song_created.emit(create_example_song())
 
     def _prompt_rename_song(self, song_id: str) -> None:
         song = self._find_song(song_id)

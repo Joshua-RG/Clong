@@ -52,6 +52,23 @@ def test_load_stylesheet_returns_dark_theme_qss() -> None:
     assert "QFrame#Sidebar" in qss
 
 
+def test_app_icon_and_windows_ico_asset_exist(qapp: QApplication) -> None:
+    from src.core.paths import get_app_dir
+    from src.ui.icons import APP_ICON_SIZES, make_app_icon
+
+    icon = make_app_icon()
+    assert not icon.isNull()
+    available_widths = {sz.width() for sz in icon.availableSizes()}
+    assert set(APP_ICON_SIZES).issubset(available_widths)
+
+    ico_path = get_app_dir() / "assets" / "clong.ico"
+    assert ico_path.exists()
+    raw = ico_path.read_bytes()
+    # Cabecera estándar ICO: 0x0000 (reservado), 0x0001 (tipo ICO), N imágenes.
+    assert raw[:4] == b"\x00\x00\x01\x00"
+    assert int.from_bytes(raw[4:6], "little") == len(APP_ICON_SIZES)
+
+
 def test_main_window_navigation_and_sidebar_persistence(
     qapp: QApplication, tmp_path: Path
 ) -> None:
